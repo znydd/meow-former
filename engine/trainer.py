@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch.utils.tensorboard.writer import SummaryWriter
 import yaml
 
 from data.dataset import MemmapDataLoader
@@ -113,6 +114,7 @@ class Trainer:
         self.run_dir.mkdir(parents=True, exist_ok=True)
         (self.run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
         self.log_path = self.run_dir / "metrics.jsonl"
+        self.writer = SummaryWriter(log_dir=str(self.run_dir))
 
     def save_checkpoint(self, path: Path, step: int) -> None:
         tmp_path = path.with_suffix(path.suffix + ".tmp")
@@ -214,6 +216,12 @@ class Trainer:
                         f"step {step:5d}/{max_steps} | ce_loss {accum_ce:.4f}{extra_str} | "
                         f"lr {lr:.2e} | grad {grad_norm:.2f} | {tok_per_sec:,.0f} tok/s"
                     )
+                    self.writer.add_scalar("train/ce_loss", accum_ce, tokens_seen)
+                    self.writer.add_scalar("train/lr", lr, tokens_seen)
+                    self.writer.add_scalar("train/grad_norm", grad_norm, tokens_seen)
+                    self.writer.add_scalar("train/tokens_per_sec", tok_per_sec, tokens_seen)
+                    for k, v in accum_extras.items():
+                        self.writer.add_scalar(f"train/{k}", v, tokens_seen)
 
                 if step == 1 or step % eval_every == 0 or step == max_steps:
                     ev = evaluate(
@@ -241,6 +249,15 @@ class Trainer:
                     with open(self.log_path, "a") as f:
                         f.write(json.dumps(record) + "\n")
 
+                    self.writer.add_scalar("val/ce_loss", ev["val_ce_loss"], tokens_seen)
+                    self.writer.add_scalar("val/ppl", ev["val_ppl"], tokens_seen)
+                    self.writer.add_scalar("val/bpb", ev["val_bpb"], tokens_seen)
+                    self.writer.add_scalar("system/peak_vram_mb", peak_mb, tokens_seen)
+                    for k, v in ev.items():
+                        if k not in ("val_ce_loss", "val_ppl", "val_bpb"):
+                            self.writer.add_scalar(f"val/{k.removeprefix('val_')}", v, tokens_seen)
+                    self.writer.flush()
+
                     print(
                         f"  [EVAL] step {step:5d} | val_ce {ev['val_ce_loss']:.4f} | "
                         f"ppl {ev['val_ppl']:.2f} | bpb {ev['val_bpb']:.4f} | vram {peak_mb:.0f} MB"
@@ -254,3 +271,5 @@ class Trainer:
         except KeyboardInterrupt:
             print(f"\nInterrupted at step {step}. Saving checkpoint to {self.run_dir / 'interrupted.pt'}...")
             self.save_checkpoint(self.run_dir / "interrupted.pt", step)
+        finally:
+            self.writer.close()
