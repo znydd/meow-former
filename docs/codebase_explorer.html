@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>meow-former — Interactive Call-Tree Diagram</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Google+Sans+Code:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --bg-dot: #1d2638;
+      --panel: #111723;
+      --panel-2: #161e2e;
+      --border: #232f46;
+      --border-soft: #1b2538;
+      --text: #eef3fb;
+      --muted: #8b9bb5;
+      --code-bg: #0c121e;
+      --code-text: #c7d7f5;
+      --wire: #3b4c6b;
+      --wire-active: #818cf8;
+
+      --root-bg: #1a1733;
+      --root-stroke: #8b7cf8;
+      --root-text: #ddd6fe;
+
+      --init-bg: #261e12;
+      --init-stroke: #e89b2d;
+      --init-text: #fde68a;
+
+      --flow-bg: #122038;
+      --flow-stroke: #4c8df6;
+      --flow-text: #bfdbfe;
+
+      --leaf-bg: #0e2620;
+      --leaf-stroke: #22b886;
+      --leaf-text: #a7f3d0;
+
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    body.light {
+      --bg: #f6f8fc;
+      --bg-dot: #d6deec;
+      --panel: #ffffff;
+      --panel-2: #f2f5fb;
+      --border: #d8e0ee;
+      --border-soft: #e6ecf5;
+      --text: #131b29;
+      --muted: #5a6a85;
+      --code-bg: #f3f6fb;
+      --code-text: #1e3a6d;
+      --wire: #9aa9c4;
+      --wire-active: #5b50e6;
+
+      --root-bg: #f3f1ff;
+      --root-stroke: #6d5ce7;
+      --root-text: #4535b5;
+
+      --init-bg: #fff8ea;
+      --init-stroke: #d98218;
+      --init-text: #8c4d03;
+
+      --flow-bg: #eff5ff;
+      --flow-stroke: #2f6fe4;
+      --flow-text: #1b4aa3;
+
+      --leaf-bg: #ecfdf5;
+      --leaf-stroke: #0f9b6c;
+      --leaf-text: #0b6345;
+
+      --shadow: 0 6px 18px rgba(17, 24, 39, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: "Google Sans", "Google Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font-family: inherit; }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Top Bar */
+    .topbar {
+      height: 54px;
+      padding: 0 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: linear-gradient(135deg, var(--root-stroke), var(--flow-stroke));
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .tab {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .tab:hover { color: var(--text); background: var(--panel-2); }
+    .tab.active {
+      background: var(--root-bg);
+      border-color: var(--root-stroke);
+      color: var(--root-text);
+    }
+    .tab .mono { font-family: "Google Sans Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace; }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .btn:hover { border-color: var(--flow-stroke); }
+    .btn.primary {
+      background: var(--flow-bg);
+      border-color: var(--flow-stroke);
+      color: var(--flow-text);
+    }
+
+    /* Compact Root Summary Strip */
+    .summary-strip {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .summary-strip.hidden { display: none; }
+
+    .summary-goal {
+      font-size: 0.8rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 260px;
+    }
+    .goal-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: var(--root-bg);
+      border: 1px solid var(--root-stroke);
+      color: var(--root-text);
+      flex-shrink: 0;
+    }
+
+    .flow-steps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+    }
+    .flow-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .flow-pill b { color: var(--text); margin-right: 3px; }
+    .flow-arrow { color: var(--wire); font-size: 0.75rem; }
+
+    /* Main Workspace: Diagram Canvas + Right Inspector */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 430px;
+      min-height: 0;
+    }
+
+    /* Interactive Diagram Canvas */
+    .canvas-pane {
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.2px);
+      background-size: 22px 22px;
+      cursor: grab;
+      user-select: none;
+    }
+    .canvas-pane.dragging { cursor: grabbing; }
+
+    svg#tree-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Canvas Floating Legend & Controls */
+    .canvas-legend {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 0.73rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    .canvas-toolbar {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .tool-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tool-btn:hover { background: var(--panel-2); border-color: var(--border); }
+
+    .canvas-hint {
+      position: absolute;
+      bottom: 18px;
+      right: 16px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    /* SVG Node Styling */
+    .node-group { cursor: pointer; }
+    .node-card {
+      transition: filter 0.15s ease, stroke-width 0.15s ease;
+    }
+    .node-group:hover .node-card {
+      filter: brightness(1.08);
+    }
+    .node-toggle { cursor: pointer; }
+    .node-toggle:hover circle { filter: brightness(1.2); }
+
+    /* Right Inspector Drawer */
+    .inspector {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .insp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .id-badge {
+      display: inline-block;
+      font-family: "Google Sans Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      margin-bottom: 5px;
+    }
+    .id-badge.ROOT { background: var(--root-bg); border-color: var(--root-stroke); color: var(--root-text); }
+    .id-badge.INIT { background: var(--init-bg); border-color: var(--init-stroke); color: var(--init-text); }
+    .id-badge.FLOW { background: var(--flow-bg); border-color: var(--flow-stroke); color: var(--flow-text); }
+    .id-badge.LEAF { background: var(--leaf-bg); border-color: var(--leaf-stroke); color: var(--leaf-text); }
+
+    .insp-title {
+      font-family: "Google Sans Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 0.96rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .insp-file {
+      display: inline-block;
+      font-family: "Google Sans Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: var(--flow-text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      margin-top: 5px;
+    }
+
+    .insp-summary {
+      font-size: 0.83rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .section-label {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .jump-chip {
+      font-family: "Google Sans Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .jump-chip:hover { border-color: var(--flow-stroke); color: var(--flow-text); }
+    .muted-note { font-size: 0.76rem; color: var(--muted); }
+
+    .io-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .io-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .io-box pre {
+      font-family: "Google Sans Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .io-param { color: var(--init-text); font-weight: 700; }
+    .io-type  { color: var(--flow-text); font-weight: 500; }
+    .io-val   { color: var(--leaf-text); font-weight: 600; }
+    .io-arrow { color: var(--root-text); font-weight: 700; }
+    .io-divider {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1;
+    }
+
+    .plain-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--flow-stroke);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.81rem;
+      line-height: 1.52;
+      color: var(--text);
+    }
+
+    .steps-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.79rem;
+      line-height: 1.52;
+    }
+    .steps-list li {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      color: var(--text);
+    }
+    .step-num {
+      font-family: "Google Sans Code", "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--flow-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    code.inline {
+      font-family: "Google Sans Code", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 0.74rem;
+      background: var(--panel-2);
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 1px 4px;
+      color: var(--code-text);
+    }
+
+    .inline-call {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: "Google Sans Code", "JetBrains Mono", ui-monospace, monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      margin: 0 2px;
+      border-radius: 5px;
+      background: var(--flow-bg);
+      border: 1px solid var(--flow-stroke);
+      color: var(--flow-text);
+      vertical-align: baseline;
+      line-height: 1.35;
+    }
+    button.inline-call { cursor: pointer; }
+    button.inline-call:hover { filter: brightness(1.15); }
+    .inline-call.INIT { background: var(--init-bg); border-color: var(--init-stroke); color: var(--init-text); }
+    .inline-call.LEAF { background: var(--leaf-bg); border-color: var(--leaf-stroke); color: var(--leaf-text); }
+
+    .effect-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--init-stroke);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.78rem;
+      line-height: 1.48;
+    }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; grid-template-rows: 55% 45%; }
+      .inspector { border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>meow-former</span>
+      </div>
+      <nav id="tabs" class="tabs"></nav>
+      <div class="top-actions">
+        <button id="btn-overview" class="btn">Hide Overview</button>
+        <button id="btn-theme" class="btn">Light Mode</button>
+      </div>
+    </header>
+
+    <!-- COMPACT ROOT OVERVIEW STRIP -->
+    <div id="summary-strip" class="summary-strip"></div>
+
+    <!-- WORKSPACE -->
+    <div class="workspace">
+
+      <!-- INTERACTIVE VISUAL TREE CANVAS -->
+      <div id="canvas-pane" class="canvas-pane">
+        <div class="canvas-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:var(--root-stroke)"></span>Root</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--init-stroke)"></span>Class __init__</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--flow-stroke)"></span>Method / Flow</span>
+          <span class="legend-item"><span class="legend-dot" style="background:var(--leaf-stroke)"></span>Leaf</span>
+        </div>
+
+        <svg id="tree-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--wire)" />
+            </marker>
+            <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--wire-active)" />
+            </marker>
+          </defs>
+          <g id="viewport">
+            <g id="edges-layer"></g>
+            <g id="nodes-layer"></g>
+          </g>
+        </svg>
+
+        <div class="canvas-toolbar">
+          <button id="zoom-in" class="tool-btn" title="Zoom In">+</button>
+          <button id="zoom-out" class="tool-btn" title="Zoom Out">−</button>
+          <button id="zoom-fit" class="tool-btn">Fit View</button>
+          <button id="tree-expand" class="tool-btn">Expand All</button>
+          <button id="tree-collapse" class="tool-btn">Collapse</button>
+        </div>
+
+        <div class="canvas-hint">Click node to inspect · Click +/− on box to expand · Drag to pan · Scroll to zoom</div>
+      </div>
+
+      <!-- RIGHT CONTRACT INSPECTOR -->
+      <aside id="inspector" class="inspector"></aside>
+    </div>
+
+  </div>
+
+  <script>
+    // Single-pass syntax highlighter for Input / Output contract boxes
+    // Parameter names & CLI flags = bold amber | Types & dtypes = cobalt | Example values = emerald
+    function fmtIO(raw) {
+      const escaped = raw
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      const tokenRe = /(--[a-zA-Z0-9_-]+)|(\b[a-zA-Z_][a-zA-Z0-9_]*)(?=\s*:)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(\b(?:Tensor|ndarray|memmap|Path|list|dict|tuple|str|int|float|bool|None|Generator|BaseLM|GPT2Model|GPT2Block|LayerNorm|MultiHeadAttention|FeedForward|TiktokenTokenizer|MemmapDataLoader|Trainer|AdamW|int64|uint16|uint32|bf16|fp32|fp16|cuda|cpu|scalar|nn\.Module|torch\.optim\.AdamW|torch\.bfloat16)\b)|(\b(?:True|False)\b|\b\d+(?:[._]\d+)*(?:e[+-]?\d+)?[MK]?\b)|(→)/g;
+      return escaped.replace(tokenRe, (m, flag, param, str, typ, val, arr) => {
+        if (flag) return `<span class="io-param">${flag}</span>`;
+        if (param) return `<span class="io-param">${param}</span>`;
+        if (str) return `<span class="io-val">${str}</span>`;
+        if (typ) return `<span class="io-type">${typ}</span>`;
+        if (val) return `<span class="io-val">${val}</span>`;
+        if (arr) return `<span class="io-arrow">${arr}</span>`;
+        return m;
+      });
+    }
+
+    // Safely escape HTML first, convert `code` to inline pills, and convert [[REF]] to clickable child call badges
+    function fmt(text, childMap = null) {
+      const escaped = text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      const withCode = escaped.replace(/`([^`]+)`/g, '<code class="inline">$1</code>');
+      return withCode.replace(/\[\[([A-Z0-9_]+)\]\]/g, (_, ref) => {
+        const target = NODES[ref];
+        if (!target) return ref;
+        const jumpPath = childMap && childMap.get(ref);
+        const label = `→ [${target.id}] ${target.name}`;
+        if (jumpPath) {
+          return `<button class="inline-call ${target.kind}" data-jump="${jumpPath}" title="Jump to ${target.file}">${label}</button>`;
+        }
+        return `<span class="inline-call ${target.kind}">${label}</span>`;
+      });
+    }
+
+    // =========================================================================
+    // NODE CONTRACTS (Every Class __init__, Flow Method, and Leaf Function)
+    // =========================================================================
+    const NODES = {
+      // --- PREPARE ---
+      P1: {
+        id: "P-1", name: "prepare.main()", short: "CLI data prep", file: "data/prepare.py", lines: "L118-L148", kind: "ROOT",
+        plain: "Your terminal command for converting raw text into fast training files. You tell it whether your text is a local file or a Hugging Face dataset, and it routes the job to the right helper.",
+        does: [
+          "Reads your CLI arguments (`--source`, `--name`, `--tokenizer`, `--input`, `--val-ratio`, `--dataset`, `--subset`, `--text-field`, `--max-tokens`, `--val-tokens`).",
+          "Builds the output path `data/processed/<name>__<tokenizer>` so every binary file is permanently labeled with the tokenizer that created it.",
+          "Validates required arguments (`--input` for local, `--dataset` for HF) so bad commands fail immediately.",
+          "Routes to [[P2]] to tokenize a single local `.txt` file, or routes to [[P3]] to stream and tokenize a Hugging Face dataset."
+        ],
+        inputs: "CLI flags, e.g.:\n--source hf --name fineweb_edu --tokenizer gpt2\n--dataset HuggingFaceFW/fineweb-edu --subset sample-10BT\n--max-tokens 250000000 --val-tokens 2000000",
+        outputs: "None (prints final meta.json summary to terminal)",
+        sideEffects: "Creates `data/processed/<name>__<tokenizer>/` containing `train.bin`, `val.bin`, and `meta.json`."
+      },
+      P2: {
+        id: "P-2", name: "prepare_local()", short: "Local .txt → .bin", file: "data/prepare.py", lines: "L11-L38", kind: "FLOW",
+        plain: "Takes a single text file on your hard drive (like `the-verdict.txt`), cuts off the end as a validation exam, converts all words to integer token IDs, and saves compact binary files.",
+        does: [
+          "Calls [[TOK_BUILD]] to load the requested tokenizer (`vocab_size` and `.encode()`).",
+          "Reads the entire UTF-8 `.txt` file and splits the first `1 - val_ratio` (85%) into `train_text` and the last `val_ratio` (15%) into `val_text`.",
+          "Chooses `np.uint16` (2 bytes/token) when `vocab_size < 65536` (GPT-2 is 50,257) or `np.uint32` for larger vocabs.",
+          "Calls [[TOK_ENC]] on both `train_text` and `val_text` to convert text into flat NumPy integer arrays and writes raw bytes to `train.bin` and `val.bin`.",
+          "Counts exact token lengths and raw UTF-8 byte counts (`train_bytes`, `val_bytes`) and writes `meta.json` (used later for Bits-Per-Byte)."
+        ],
+        inputs: "input_path: Path('data/raw/the-verdict.txt')\nout_dir: Path('data/processed/verdict__gpt2')\ntok_name: 'gpt2', val_ratio: 0.15",
+        outputs: "None",
+        sideEffects: "Creates output folder and writes `train.bin`, `val.bin`, and `meta.json`."
+      },
+      P3: {
+        id: "P-3", name: "prepare_hf()", short: "Stream HF → .bin", file: "data/prepare.py", lines: "L41-L115", kind: "FLOW",
+        plain: "Downloads only the exact slice of a huge Hugging Face dataset you asked for (like 50M tokens from FineWeb-Edu) without filling your disk, converts every article to token IDs, and saves clean train/val binary files.",
+        does: [
+          "Calls [[TOK_BUILD]] to load the tokenizer and picks `uint16` vs `uint32` based on `vocab_size`.",
+          "Opens `datasets.load_dataset(..., split='train', streaming=True)` so articles stream one-by-one over the network instead of downloading tens of gigabytes.",
+          "For each non-empty article, calls [[TOK_ENC]] to convert text into token IDs, appends `tok.eot_token` (`50256`, `<|endoftext|>`) as a document boundary, and counts raw UTF-8 bytes.",
+          "Sends the first `val_tokens_target` tokens (strictly separate articles = zero leakage) into `val.bin`, then sends all remaining articles into `train.bin` until `max_tokens` is reached.",
+          "Buffers IDs in RAM and flushes to disk every 250K (val) / 500K (train) tokens so memory usage stays flat, then flushes any leftovers.",
+          "Writes `meta.json` with dataset info, `vocab_size`, `dtype`, `train_tokens`, `val_tokens`, `train_bytes`, and `val_bytes`."
+        ],
+        inputs: "dataset: 'HuggingFaceFW/fineweb-edu', subset: 'sample-10BT'\ntext_field: 'text', tok_name: 'gpt2'\nmax_tokens: 250_000_000, val_tokens_target: 2_000_000",
+        outputs: "None",
+        sideEffects: "Streams from Hugging Face; writes `val.bin` (~4 MB), `train.bin` (~500 MB), and `meta.json`."
+      },
+      TOK_BUILD: {
+        id: "TOK-1", name: "build_tokenizer()", short: "Tokenizer registry", file: "data/tokenizers/__init__.py", lines: "L6-L9", kind: "FLOW",
+        plain: "A central switchboard for tokenizers. You hand it a name like `'gpt2'`, and it hands back a ready-to-use tokenizer object so no other file has to care which library runs underneath.",
+        does: [
+          "Checks if `name` is in the supported list (`gpt2`, `r50k_base`, `p50k_base`, `cl100k_base`, `o200k_base`).",
+          "Instantiates and returns [[TOK_INIT]] (or raises a clear `ValueError` if unknown)."
+        ],
+        inputs: "name: 'gpt2'",
+        outputs: "TiktokenTokenizer(name='gpt2', vocab_size=50257, eot_token=50256)",
+        sideEffects: "None."
+      },
+      TOK_INIT: {
+        id: "TOK-2", name: "TiktokenTokenizer.__init__()", short: "Load BPE vocab", file: "data/tokenizers/tiktoken_tok.py", lines: "L7-L11", kind: "INIT",
+        plain: "Loads GPT-2's official subword dictionary into memory so we can translate text into numbers and back.",
+        does: [
+          "Saves `self.name = encoding_name` and loads OpenAI's compiled Rust BPE engine via `tiktoken.get_encoding(encoding_name)`.",
+          "Exposes standard attributes `self.vocab_size` (`50257`) and `self.eot_token` (`50256`) so all downstream code uses one uniform interface."
+        ],
+        inputs: "encoding_name: 'gpt2'",
+        outputs: "Initialized `TiktokenTokenizer` instance",
+        sideEffects: "Caches the BPE merge vocabulary table in RAM (downloads it once if not cached locally)."
+      },
+      TOK_ENC: {
+        id: "TOK-3", name: "Tokenizer.encode()", short: "str → token IDs", file: "data/tokenizers/tiktoken_tok.py", lines: "L13-L15", kind: "LEAF",
+        plain: "Chops a normal text string into GPT-2 subword pieces and returns their integer IDs.",
+        does: [
+          "Calls `self.enc.encode(text, disallowed_special=())` using byte-level BPE (falls back to UTF-8 bytes for unknown words, never produces `<unk>`).",
+          "Passing `disallowed_special=()` stops tiktoken from crashing if raw web pages literally contain the string `<|endoftext|>`."
+        ],
+        inputs: "text: 'The cat sat'",
+        outputs: "list[int] → [464, 3797, 3332]",
+        sideEffects: "None (pure function)."
+      },
+      TOK_DEC: {
+        id: "TOK-4", name: "Tokenizer.decode()", short: "token IDs → str", file: "data/tokenizers/tiktoken_tok.py", lines: "L17-L18", kind: "LEAF",
+        plain: "Translates a list of integer token IDs generated by the model back into human-readable text.",
+        does: [
+          "Calls `self.enc.decode(ids)` to map every token ID back to its byte sequence and assemble a UTF-8 string."
+        ],
+        inputs: "ids: [464, 3797, 3332, 319]",
+        outputs: "str → 'The cat sat on'",
+        sideEffects: "None (pure function)."
+      },
+
+      // --- DATA LOADER ---
+      DATA_INIT: {
+        id: "D-1", name: "MemmapDataLoader.__init__()", short: "Open .bin shards", file: "data/dataset.py", lines: "L16-L21", kind: "INIT",
+        plain: "Connects to your pre-tokenized `train.bin` and `val.bin` files on disk so we can grab random snippets instantly without loading gigabytes into RAM.",
+        does: [
+          "Reads `meta.json` into `self.meta` (`vocab_size`, `dtype`, `train_tokens`, `val_tokens`, `val_bytes`).",
+          "Converts `self.meta['dtype']` (e.g. `'uint16'`) into a NumPy `dtype` so NumPy knows how many bytes each token ID occupies.",
+          "Opens read-only memory-mapped views (`np.memmap(..., mode='r')`) for both `train.bin` and `val.bin` — the OS pages in only the slices actually read."
+        ],
+        inputs: "data_dir: 'data/processed/fineweb_edu__gpt2'",
+        outputs: "Initialized `MemmapDataLoader` with `.meta`, `.train_data`, `.val_data`",
+        sideEffects: "Opens read-only OS memory maps pointing to `train.bin` and `val.bin`."
+      },
+      DATA_BATCH: {
+        id: "D-2", name: "DataLoader.get_batch()", short: "Random train batch", file: "data/dataset.py", lines: "L43-L57", kind: "FLOW",
+        plain: "Picks random starting pages in the training book and returns one ready-to-train `(inputs, targets)` batch already sitting on your GPU.",
+        does: [
+          "Selects `self.train_data` (or `self.val_data` if `split == 'val'`).",
+          "Computes `max_start = len(data) - context_length - 1` and raises `ValueError` if the file isn't long enough for even one window.",
+          "Draws `batch_size` random starting indices in `[0, max_start)` via `np.random.randint`.",
+          "Calls [[DATA_SLICE]] with those start indices to read the token chunks off disk, shift into `(x, y)`, and move them to GPU."
+        ],
+        inputs: "split: 'train', batch_size: 8\ncontext_length: 1024, device: 'cuda'",
+        outputs: "x: Tensor[int64, (8, 1024), cuda]\ny: Tensor[int64, (8, 1024), cuda]",
+        sideEffects: "Advances NumPy RNG; allocates batch tensors in RTX 3060 VRAM."
+      },
+      DATA_VAL: {
+        id: "D-3", name: "DataLoader.iter_val_batches()", short: "Fixed val generator", file: "data/dataset.py", lines: "L59-L78", kind: "FLOW",
+        plain: "Hands out the exact same evenly-spaced snippets from `val.bin` every single time you evaluate, so validation loss never jitters from lucky/unlucky random batches.",
+        does: [
+          "Checks that `val.bin` is large enough for `context_length + 1` tokens.",
+          "Calculates `total_windows = num_batches * batch_size` and spreads them evenly from `0` to `max_start - 1` via `np.linspace(..., dtype=np.int64)`.",
+          "Loops `num_batches` times, calling [[DATA_SLICE]] on each slice of start indices and `yield`ing one GPU `(x, y)` batch per step so only 1 batch occupies VRAM at a time."
+        ],
+        inputs: "batch_size: 8, context_length: 1024\nnum_batches: 32, device: 'cuda'",
+        outputs: "Generator yielding 32 × (x, y)\neach Tensor[int64, (8, 1024), cuda]",
+        sideEffects: "Temporarily allocates 1 validation batch at a time on GPU."
+      },
+      DATA_SLICE: {
+        id: "D-4", name: "DataLoader._slice_batch()", short: "Gather (x, y) → GPU", file: "data/dataset.py", lines: "L23-L41", kind: "LEAF",
+        plain: "Given a list of starting page numbers, cuts out `context_length + 1` consecutive tokens for every item in the batch, shifts them by 1 to make `(inputs, next-token targets)`, and ships them fast to your GPU.",
+        does: [
+          "Builds a `(B, T+1)` table of exact token indices using `starts[:, None] + np.arange(context_length + 1)[None, :]` (every start position plus `+0, +1, ..., +T`).",
+          "Reads all `B × (T+1)` token IDs from the memmap in a single vectorized NumPy gather `data[offsets]`.",
+          "Casts `uint16` → `np.int64` (`torch.long`, required by `nn.Embedding` and `F.cross_entropy`) and wraps into PyTorch tensor `chunk`.",
+          "Splits `x = chunk[:, :-1]` (tokens `0..T-1`) and `y = chunk[:, 1:]` (tokens `1..T`, so `y[t]` is the true next token after `x[t]`).",
+          "On CUDA, pins host memory (`pin_memory()`) and transfers asynchronously (`to(device, non_blocking=True)`) to avoid stalling the GPU."
+        ],
+        inputs: "data: memmap[uint16, (250_000_000,)]\nstarts: ndarray[int64, (8,)] e.g. [420, 9102, ...]\ncontext_length: 1024, device: 'cuda'",
+        outputs: "x: Tensor[int64, (8, 1024), cuda]\ny: Tensor[int64, (8, 1024), cuda]",
+        sideEffects: "Reads requested disk slices via OS page cache and allocates `(x, y)` in GPU VRAM."
+      },
+
+      // --- MODELS ---
+      M_BUILD: {
+        id: "M-1", name: "build_model()", short: "Model registry", file: "models/__init__.py", lines: "L9-L13", kind: "FLOW",
+        plain: "The central model factory. You give it the `model:` section from any YAML config and it builds the right neural network class automatically.",
+        does: [
+          "Reads `arch = model_cfg['arch']` (e.g. `'gpt2'`).",
+          "Looks up `arch` in `MODEL_REGISTRY` (raising `ValueError` with valid names if missing).",
+          "Constructs and returns the matched architecture — for GPT-2, calls [[M_GPT_INIT]] (later `'qwen3'`, `'lfm3'`, and `'moe'` plug in here with 1 line)."
+        ],
+        inputs: "model_cfg: {'arch': 'gpt2', 'vocab_size': 50257, 'context_length': 1024, 'emb_dim': 512, 'n_heads': 8, 'n_layers': 12, ...}",
+        outputs: "GPT2Model (subclass of BaseLM) on CPU",
+        sideEffects: "Allocates all model weight tensors in CPU RAM."
+      },
+      M_GPT_INIT: {
+        id: "M-2", name: "GPT2Model.__init__()", short: "Build + init + tie", file: "models/gpt2.py", lines: "L41-L64", kind: "INIT",
+        plain: "Assembles the entire original GPT-2 architecture (Stage 1 embeddings, Stage 2 stack of Transformer blocks, Stage 3 output head), sets GPT-2's carefully scaled starting weights, and links the input and output word tables together.",
+        does: [
+          "Stores `context_length` and `use_grad_checkpoint` (`grad_checkpoint` flag to save activation VRAM if needed).",
+          "Creates Stage 1: `tok_emb = Embedding(V, d)`, `pos_emb = Embedding(T_max, d)`, and `drop_emb = Dropout(drop_rate)`.",
+          "Creates Stage 2: builds `n_layers` (12) independent Transformer blocks by calling [[M_BLK_INIT]] inside an `nn.ModuleList`.",
+          "Creates Stage 3: builds `final_norm` via [[M_NORM_INIT]] and `out_head = Linear(d, V, bias=False)`.",
+          "Walks every submodule via `self.apply(...)` calling [[M_INIT_W]] to initialize Linear & Embedding weights to `N(0, 0.02)` and zero biases.",
+          "Applies GPT-2's residual-branch scaling (`std = 0.02 / sqrt(2 * n_layers)`) to every block's `att.out_proj.weight` and `ff.proj.weight` so activation variance stays stable across depth.",
+          "If `tie_weights=True`, sets `self.out_head.weight = self.tok_emb.weight` so both share the exact same memory tensor (saving ~25.7M params at `d=512`)."
+        ],
+        inputs: "cfg: {'vocab_size': 50257, 'context_length': 1024, 'emb_dim': 512, 'n_heads': 8, 'n_layers': 12, 'drop_rate': 0.0, 'qkv_bias': True, 'tie_weights': True, ...}",
+        outputs: "Initialized `GPT2Model` (64,085,504 total · 37.8M non-embedding params)",
+        sideEffects: "Allocates and initializes all model parameters; ties `out_head.weight` to `tok_emb.weight`."
+      },
+      M_BLK_INIT: {
+        id: "M-3", name: "GPT2Block.__init__()", short: "LN + MHA + FFN", file: "models/gpt2.py", lines: "L16-L30", kind: "INIT",
+        plain: "Builds one complete GPT-2 Transformer block: a normalization + attention half (tokens talk to each other) and a normalization + feed-forward half (each token thinks privately).",
+        does: [
+          "Creates the attention sub-block: calls [[M_NORM_INIT]] for `norm1` and [[M_ATTN_INIT]] for `att` (`qkv_bias=True`, `use_sdpa=True`).",
+          "Creates the feed-forward sub-block: calls [[M_NORM_INIT]] for `norm2` and [[M_FFN_INIT]] for `ff` (`bias=True`).",
+          "Creates `drop_resid = Dropout(drop_rate)` shared by both residual branches."
+        ],
+        inputs: "cfg: model config dict (`emb_dim=512, n_heads=8, context_length=1024, drop_rate=0.0`)",
+        outputs: "Initialized `GPT2Block` (~3.15M params at `emb_dim=512`)",
+        sideEffects: "Allocates weights and biases for attention, FFN, and both LayerNorms."
+      },
+      M_NORM_INIT: {
+        id: "M-4", name: "LayerNorm.__init__()", short: "scale=1, shift=0", file: "models/components/norm.py", lines: "L17-L22", kind: "INIT",
+        plain: "Sets up the two tiny learnable knobs (`scale` and `shift`) that let LayerNorm stretch or shift normalized vectors back into whatever range the network prefers.",
+        does: [
+          "Stores `self.emb_dim` and `self.eps = 1e-5` (prevents division by zero).",
+          "Creates `self.scale = nn.Parameter(torch.ones(emb_dim))` (gamma) and `self.shift = nn.Parameter(torch.zeros(emb_dim))` (beta)."
+        ],
+        inputs: "emb_dim: 512, eps: 1e-5",
+        outputs: "Initialized `LayerNorm` (1,024 trainable params at `d=512`)",
+        sideEffects: "Allocates 2 1D parameter vectors."
+      },
+      M_ATTN_INIT: {
+        id: "M-5", name: "MultiHeadAttention.__init__()", short: "Fused QKV + proj", file: "models/components/attention.py", lines: "L14-L41", kind: "INIT",
+        plain: "Creates the projection matrices that turn each token into Query, Key, and Value across multiple parallel heads, plus the final matrix that blends all heads back together.",
+        does: [
+          "Verifies `emb_dim % num_heads == 0` and computes `head_dim = emb_dim // num_heads` (`64`).",
+          "Creates one fused `qkv_proj = Linear(emb_dim, 3 * emb_dim, bias=qkv_bias)` — mathematically identical to 3 separate Q/K/V linears, but launches 1 fast GPU matrix multiply instead of 3.",
+          "Creates `out_proj = Linear(emb_dim, emb_dim, bias=out_bias)` and `attn_dropout = Dropout(dropout)`.",
+          "Only if `use_sdpa=False`: pre-builds an upper-triangular boolean `causal_mask` (`persistent=False` so it doesn't bloat saved `.pt` checkpoints)."
+        ],
+        inputs: "emb_dim: 512, num_heads: 8, context_length: 1024\ndropout: 0.0, qkv_bias: True, out_bias: True, use_sdpa: True",
+        outputs: "Initialized `MultiHeadAttention` (~1.05M params at `d=512`)",
+        sideEffects: "Allocates QKV and output linear weights/biases (and optional non-persistent mask buffer)."
+      },
+      M_FFN_INIT: {
+        id: "M-6", name: "FeedForward.__init__()", short: "d → 4d → d", file: "models/components/ffn.py", lines: "L20-L25", kind: "INIT",
+        plain: "Builds the two-layer private 'thinking' network inside each block that widens each token 4×, applies smooth GELU activation, and packs it back down.",
+        does: [
+          "Defaults `hidden_dim = 4 * emb_dim` (`2048` for `d=512`).",
+          "Creates `fc = Linear(emb_dim, hidden_dim, bias=True)`, `act = GELU()`, and `proj = Linear(hidden_dim, emb_dim, bias=True)`."
+        ],
+        inputs: "emb_dim: 512, hidden_dim: None (→ 2048), bias: True",
+        outputs: "Initialized `FeedForward` (~2.10M params at `d=512`)",
+        sideEffects: "Allocates expand and compress linear weights/biases."
+      },
+      M_INIT_W: {
+        id: "M-7", name: "GPT2Model._init_weights()", short: "N(0, 0.02) init", file: "models/gpt2.py", lines: "L67-L73", kind: "LEAF",
+        plain: "Sets all starting weights to tiny random bell-curve numbers (`std = 0.02`) and all biases to `0`, matching original GPT-2 so training starts cleanly without exploding numbers.",
+        does: [
+          "Called automatically on every submodule by `self.apply(self._init_weights)`.",
+          "If `nn.Linear`: fills `weight` from `N(0, 0.02)` and fills `bias` with `0.0` (when present).",
+          "If `nn.Embedding`: fills `weight` from `N(0, 0.02)`. Leaves `LayerNorm` (`scale=1, shift=0`) untouched."
+        ],
+        inputs: "module: nn.Module (each submodule inside GPT2Model)",
+        outputs: "None",
+        sideEffects: "Overwrites weight and bias tensors in-place."
+      },
+      M_GPT_FWD: {
+        id: "M-8", name: "GPT2Model.forward()", short: "idx → logits, loss", file: "models/gpt2.py", lines: "L75-L105", kind: "FLOW",
+        plain: "Runs a batch of token IDs all the way through GPT-2 (Stage 1 → Stage 2 → Stage 3) to predict next-token scores for every word in the vocabulary—and grades those predictions if targets are given.",
+        does: [
+          "Checks `seq_len <= self.context_length` so sequences longer than the positional table fail loudly instead of indexing out of bounds.",
+          "Stage 1: creates `pos = arange(seq_len)`, looks up `tok_emb(idx) + pos_emb(pos)`, and applies `drop_emb` → `(B, T, d)`.",
+          "Stage 2: loops `n_layers` times calling [[M_BLK_FWD]] to refine token representations (wrapping each block in `torch.utils.checkpoint(..., use_reentrant=False)` when `grad_checkpoint=True` during training).",
+          "Stage 3: normalizes the final residual stream via [[M_NORM_FWD]] (`final_norm`) and projects to vocab scores via `out_head(x)` (weight-tied to `tok_emb`) → `logits` of shape `(B, T, vocab_size)`.",
+          "If `targets` is provided: flattens `logits` to `(B*T, V)` and `targets` to `(B*T,)`, computes `F.cross_entropy`, sets `loss = ce_loss`, and stores detached `metrics['ce_loss']`."
+        ],
+        inputs: "idx: Tensor[int64, (8, 1024), cuda]\ntargets: Tensor[int64, (8, 1024), cuda] | None",
+        outputs: "logits: Tensor[bf16, (8, 1024, 50257)]\nloss: Tensor[scalar] (e.g. 4.12) | None\nmetrics: {'ce_loss': Tensor(4.12)} | {}",
+        sideEffects: "During training, PyTorch autograd records intermediate activations for `loss.backward()`."
+      },
+      M_BLK_FWD: {
+        id: "M-9", name: "GPT2Block.forward()", short: "Pre-LN residuals", file: "models/gpt2.py", lines: "L32-L35", kind: "FLOW",
+        plain: "Updates the token vectors twice without erasing earlier information: first by letting tokens look backward at each other (Attention), then by letting each token process its own features (Feed-Forward).",
+        does: [
+          "Attention residual branch: normalizes `x` with [[M_NORM_FWD]] (`norm1`), gathers past context via [[M_ATTN_FWD]], applies `drop_resid`, and adds back onto `x`.",
+          "FFN residual branch: normalizes updated `x` with [[M_NORM_FWD]] (`norm2`), transforms each token via [[M_FFN_FWD]], applies `drop_resid`, and adds back onto `x`."
+        ],
+        inputs: "x: Tensor[bf16, (8, 1024, 512)]",
+        outputs: "x: Tensor[bf16, (8, 1024, 512)]",
+        sideEffects: "None (pure tensor transformation + autograd graph)."
+      },
+      M_NORM_FWD: {
+        id: "M-10", name: "LayerNorm.forward()", short: "Fused layer_norm", file: "models/components/norm.py", lines: "L24-L25", kind: "LEAF",
+        plain: "Re-centers each token's vector so its average is 0 and its spread is 1, then applies the learned `scale` and `shift` knobs to keep deep layers numerically stable.",
+        does: [
+          "Calls PyTorch's fused CUDA kernel `F.layer_norm(x, (self.emb_dim,), self.scale, self.shift, self.eps)`.",
+          "Computes `scale * (x - mean) / sqrt(var + 1e-5) + shift` along the last dimension (`dim=-1`) in one pass."
+        ],
+        inputs: "x: Tensor[bf16, (8, 1024, 512)]",
+        outputs: "y: Tensor[bf16, (8, 1024, 512)]",
+        sideEffects: "None (pure tensor op)."
+      },
+      M_ATTN_FWD: {
+        id: "M-11", name: "MultiHeadAttention.forward()", short: "QKV + Flash SDPA", file: "models/components/attention.py", lines: "L43-L70", kind: "LEAF",
+        plain: "Lets every token look backward at earlier tokens (never future ones) across 8 parallel 'attention heads', gather relevant context, and blend all heads back into one updated vector.",
+        does: [
+          "Runs fused `qkv_proj(x)` `(B, T, 512) → (B, T, 1536)` and splits via `.chunk(3, dim=-1)` into `q`, `k`, `v` each `(B, T, 512)`.",
+          "Reshapes & transposes each into `(B, H, T, head_dim)` = `(8, 8, 1024, 64)` so all 8 heads run in parallel.",
+          "If `use_sdpa=True`: runs `F.scaled_dot_product_attention(q, k, v, dropout_p=p if training else 0.0, is_causal=True)` (FlashAttention on RTX 3060 — exact causal attention without materializing the huge `T × T` matrix).",
+          "If `use_sdpa=False`: computes `(q @ kᵀ) / √head_dim`, fills future positions (`j > i`) with `-inf`, applies `softmax` + `attn_dropout`, and multiplies by `v`.",
+          "Transposes heads back, merges via `.contiguous().view(B, T, 512)`, and mixes across heads with `out_proj`."
+        ],
+        inputs: "x: Tensor[bf16, (8, 1024, 512)]",
+        outputs: "out: Tensor[bf16, (8, 1024, 512)]",
+        sideEffects: "None (pure tensor op)."
+      },
+      M_FFN_FWD: {
+        id: "M-12", name: "FeedForward.forward()", short: "Expand · GELU · Proj", file: "models/components/ffn.py", lines: "L27-L28", kind: "LEAF",
+        plain: "Processes each token individually (no talking across tokens) by expanding into a 4× wider workspace, smoothly filtering features with GELU, and compressing back down.",
+        does: [
+          "Expands `(8, 1024, 512) → (8, 1024, 2048)` via `self.fc(x)`.",
+          "Applies OpenAI's exact tanh-approximated GELU via fused kernel `F.gelu(x, approximate='tanh')`.",
+          "Projects back down `(8, 1024, 2048) → (8, 1024, 512)` via `self.proj(...)`."
+        ],
+        inputs: "x: Tensor[bf16, (8, 1024, 512)]",
+        outputs: "out: Tensor[bf16, (8, 1024, 512)]",
+        sideEffects: "None (pure tensor op)."
+      },
+      M_POST_STEP: {
+        id: "M-13", name: "BaseLM.post_step_update()", short: "MoE router hook", file: "models/base.py", lines: "L40-L42", kind: "LEAF",
+        plain: "An empty placeholder hook called right after weights update each step. GPT-2 ignores it, and future DeepSeek-style MoE models will override it to rebalance their expert routers automatically.",
+        does: [
+          "Executes `pass` for dense models like `GPT2Model`.",
+          "Provides a clean extension point so `Trainer.train()` never needs editing when MoE is added."
+        ],
+        inputs: "self (model instance)",
+        outputs: "None",
+        sideEffects: "None for GPT-2 (future MoE models will adjust router bias buffers here)."
+      },
+
+      // --- TRAIN ---
+      T_MAIN: {
+        id: "T-1", name: "train.main()", short: "Training root", file: "scripts/train.py", lines: "L11-L23", kind: "ROOT",
+        plain: "Your main terminal command to train a model. It reads one YAML recipe, opens your dataset, builds whichever architecture the YAML asks for, and hands everything to `Trainer`.",
+        does: [
+          "Parses `--config` (required path to YAML) and optional `--resume` (path to `.pt` checkpoint).",
+          "Loads the YAML file into nested Python dictionary `cfg` via `yaml.safe_load`.",
+          "Calls [[DATA_INIT]] to open `train.bin`, `val.bin`, and `meta.json` from `cfg['data_dir']`.",
+          "Safety sync: sets `cfg['model']['vocab_size'] = data.meta['vocab_size']` so the model's embeddings always match the dataset.",
+          "Calls [[M_BUILD]] to instantiate the architecture specified in `cfg['model']['arch']`.",
+          "Calls [[TR_INIT]] to set up GPU/AMP/optimizer/run folder, then launches [[TR_LOOP]] to run training."
+        ],
+        inputs: "CLI flags:\n--config configs/gpt2_64m.yaml\n--resume None (or runs/.../last.pt)",
+        outputs: "None",
+        sideEffects: "Runs the full training job and saves checkpoints + logs under `runs/<run_name>/`."
+      },
+      TR_INIT: {
+        id: "T-2", name: "Trainer.__init__()", short: "GPU · bf16 · AdamW", file: "engine/trainer.py", lines: "L67-L115", kind: "INIT",
+        plain: "Prepares the entire training workstation before Step 1 starts: locks random seeds, sets up your RTX 3060 in fast `bf16` mode, builds the optimizer, optionally loads a previous checkpoint, and creates your run folder.",
+        does: [
+          "Calls [[TR_SEED]] to lock Python, NumPy, and CUDA RNGs so comparisons between architectures stay reproducible.",
+          "Selects `'cuda'` (or `'cpu'`). On CUDA, turns on TF32 Tensor Cores (`set_float32_matmul_precision('high')`, `allow_tf32=True`) for faster matmuls.",
+          "Moves `model` onto the GPU (`self.raw_model`) and selects mixed precision: prefers `torch.bfloat16` (RTX 3060 supports it natively, so `GradScaler` stays disabled) or falls back to `torch.float16 + GradScaler` on older GPUs.",
+          "Calls [[TR_OPT]] to create fused CUDA `AdamW` with weight decay applied only to 2D+ weight matrices.",
+          "If `--resume` was passed, calls [[TR_LOAD]] to restore weights, optimizer momentum, scaler, `start_step`, and `best_val_loss`.",
+          "If `compile: true` on CUDA, wraps `self.raw_model` in `torch.compile(...)` (done *after* loading weights so checkpoint keys stay clean).",
+          "Creates `runs/<run_name>/`, saves an exact snapshot `config.yaml`, and sets `self.log_path = runs/<run_name>/metrics.jsonl`."
+        ],
+        inputs: "model: GPT2Model(64.1M), data: MemmapDataLoader\ncfg: dict (parsed YAML), resume_from: Path | None",
+        outputs: "Initialized `Trainer` ready to call `.train()`",
+        sideEffects: "Moves model to RTX 3060 VRAM; enables TF32 globally; creates `runs/<run_name>/config.yaml`."
+      },
+      TR_SEED: {
+        id: "T-3", name: "seed_everything()", short: "Lock RNG seeds", file: "engine/trainer.py", lines: "L18-L23", kind: "LEAF",
+        plain: "Locks all random number generators to one fixed seed (e.g. `42`) so re-running an experiment produces repeatable results.",
+        does: [
+          "Sets Python's `random.seed(seed)`, NumPy's `np.random.seed(seed)`, PyTorch CPU `torch.manual_seed(seed)`, and CUDA `torch.cuda.manual_seed_all(seed)`."
+        ],
+        inputs: "seed: 42",
+        outputs: "None",
+        sideEffects: "Resets global RNG states across Python, NumPy, and PyTorch."
+      },
+      TR_OPT: {
+        id: "T-4", name: "configure_optimizer()", short: "Fused AdamW (2D decay)", file: "engine/trainer.py", lines: "L26-L44", kind: "LEAF",
+        plain: "Sets up AdamW so weight decay regularizes real weight matrices (linear layers & embeddings) without shrinking tiny 1D biases or LayerNorm scales.",
+        does: [
+          "Splits all trainable parameters into 2 groups: `p.ndim >= 2` gets `weight_decay=0.1`; `p.ndim < 2` (biases & LayerNorm scale/shift) gets `weight_decay=0.0`.",
+          "Inspects `torch.optim.AdamW` signature and turns on `fused=True` automatically on CUDA so weight updates run in a single fast fused GPU kernel."
+        ],
+        inputs: "model (on cuda), lr: 6e-4\nweight_decay: 0.1, betas: (0.9, 0.95), eps: 1e-8",
+        outputs: "torch.optim.AdamW (2 param groups, fused=True)",
+        sideEffects: "Allocates AdamW momentum & variance buffers in VRAM on the first `.step()`."
+      },
+      TR_LOAD: {
+        id: "T-5", name: "Trainer._load_checkpoint()", short: "Restore --resume", file: "engine/trainer.py", lines: "L132-L140", kind: "LEAF",
+        plain: "Picks up a stopped or paused training run exactly where it left off—weights, optimizer momentum, step number, and best validation score included.",
+        does: [
+          "Loads `.pt` dictionary directly onto `self.device` (`map_location=self.device`).",
+          "Restores `self.raw_model`, `self.optimizer`, and `self.scaler` state dicts, plus `self.start_step` and `self.best_val_loss`."
+        ],
+        inputs: "path: Path('runs/gpt2_64m_fineweb_edu_200m/last.pt')",
+        outputs: "None",
+        sideEffects: "Overwrites model & optimizer states in VRAM and updates `start_step` & `best_val_loss`."
+      },
+      TR_LOOP: {
+        id: "T-6", name: "Trainer.train()", short: "Main training loop", file: "engine/trainer.py", lines: "L142-L256", kind: "FLOW",
+        plain: "The heart of training: repeats `max_steps` times to feed batches, measure error, adjust weights, track speed/VRAM, grade on validation text, and save checkpoints.",
+        does: [
+          "Prints run summary (device, AMP dtype, total/active/non-emb parameter counts, tokens/step, and total token budget) and sets `self.model.train()`.",
+          "At each step: calls [[TR_LR]] to compute this step's warmup/cosine learning rate, writes it into AdamW param groups, and clears old gradients (`zero_grad(set_to_none=True)`).",
+          "Gradient accumulation inner loop (`grad_accum_steps` times): fetches a random GPU `(x, y)` micro-batch via [[DATA_BATCH]], runs [[M_GPT_FWD]] inside `torch.autocast('cuda', bf16)` to get `loss`, divides `loss / grad_accum`, calls `backward()`, and accumulates `ce_loss` + any extra model metrics (like future MoE `aux_loss`).",
+          "Unscales gradients (for fp16 safety), clips global gradient norm to `grad_clip` (`1.0`) to prevent spikes, calls `optimizer.step()`, updates scaler, and calls [[M_POST_STEP]] (no-op for GPT-2; updates router biases in future MoE models).",
+          "Synchronizes CUDA to measure accurate step time (`tokens_per_sec`) and prints progress every `log_every` steps.",
+          "Every `eval_every` steps (plus step 1 and final step): grades the model on unseen text via [[EVAL_FN]], measures `peak_vram_mb`, appends one JSON record to `metrics.jsonl`, and calls [[TR_SAVE]] to atomically write `last.pt` (plus `best.pt` whenever `val_ce_loss` hits a new record low).",
+          "Wraps the whole loop in `try/except KeyboardInterrupt` so pressing `Ctrl+C` safely calls [[TR_SAVE]] to write `interrupted.pt` instead of losing progress."
+        ],
+        inputs: "Uses `self.cfg` (`batch_size=8 × grad_accum=4 × ctx=1024 = 32,768 tok/step × 6,104 steps = 200M tokens`)",
+        outputs: "None (prints live step & eval metrics to terminal)",
+        sideEffects: "Updates model weights in VRAM; appends `runs/<run_name>/metrics.jsonl`; atomically writes `last.pt`, `best.pt`, and (on Ctrl+C) `interrupted.pt`."
+      },
+      TR_LR: {
+        id: "T-7", name: "get_cosine_lr()", short: "Warmup + cosine LR", file: "engine/trainer.py", lines: "L47-L61", kind: "LEAF",
+        plain: "Controls how big a step the optimizer takes: starts tiny and warms up smoothly so random weights don't explode, then gently cools down to a small LR so the model settles into a sharp minimum.",
+        does: [
+          "Warmup phase (`step < warmup_steps`): ramps linearly from `max_lr / warmup_steps` up to `max_lr`.",
+          "End guard (`step >= max_steps`): clamps at `min_lr`.",
+          "Decay phase: follows half a cosine wave `min_lr + 0.5 * (1 + cos(pi * progress)) * (max_lr - min_lr)` smoothly down to `min_lr`."
+        ],
+        inputs: "step: 300, warmup_steps: 300, max_steps: 6104\nmax_lr: 6e-4, min_lr: 6e-5",
+        outputs: "float → 0.000600 (step 300) · 0.000330 (step 3202) · 0.000060 (step 6104)",
+        sideEffects: "None (pure math function)."
+      },
+      TR_SAVE: {
+        id: "T-8", name: "Trainer.save_checkpoint()", short: "Atomic .pt snapshot", file: "engine/trainer.py", lines: "L117-L130", kind: "LEAF",
+        plain: "Saves a power-cut-safe snapshot of your trained model and optimizer to disk—writes to a temp file first, then swaps it into place atomically so an outage mid-save can never corrupt `last.pt`.",
+        does: [
+          "Saves `self.raw_model.state_dict()` (uncompiled weights so loading never fails if `torch.compile` was toggled).",
+          "Bundles `step`, `best_val_loss`, full `cfg`, `optimizer.state_dict()`, and `scaler.state_dict()` into `path.pt.tmp` via `torch.save(...)`.",
+          "Atomically renames `path.pt.tmp → path` with `os.replace(tmp_path, path)` so the previous healthy checkpoint stays intact if power cuts mid-write."
+        ],
+        inputs: "path: Path('runs/gpt2_64m_fineweb_edu_200m/best.pt'), step: 1000",
+        outputs: "None",
+        sideEffects: "Atomically writes `.pt` checkpoint file (~770 MB for 64M model + AdamW states) to disk."
+      },
+
+      // --- EVAL ---
+      EVAL_MAIN: {
+        id: "E-1", name: "eval.main()", short: "Benchmark CLI", file: "scripts/eval.py", lines: "L12-L43", kind: "ROOT",
+        plain: "Your standalone exam command. Point it at any saved `.pt` checkpoint (and optionally an out-of-distribution dataset like WikiText-103 or LAMBADA) to measure generalization.",
+        does: [
+          "Parses `--ckpt` (required), optional `--data-dir` (for out-of-distribution tests like WikiText-103 / LAMBADA), `--batch-size`, and `--eval-batches`.",
+          "Loads checkpoint `.pt` to recover `cfg` and weights, then calls [[DATA_INIT]] to open the target `val.bin` and `meta.json`.",
+          "Calls [[M_BUILD]] to rebuild the model architecture onto GPU and loads the saved checkpoint `state_dict`.",
+          "Selects `bf16` (or `fp16`) on CUDA, calls [[EVAL_FN]] to run the deterministic validation exam, and prints the scores as formatted JSON."
+        ],
+        inputs: "CLI flags:\n--ckpt runs/gpt2_64m_fineweb_edu_200m/best.pt\n--data-dir None (or data/processed/wikitext103__gpt2)\n--batch-size 8 --eval-batches 50",
+        outputs: "None (prints JSON with val_ce_loss, val_ppl, val_bpb)",
+        sideEffects: "Loads model weights onto GPU; read-only on disk."
+      },
+      EVAL_FN: {
+        id: "E-2", name: "evaluate()", short: "Loss · PPL · BPB", file: "engine/evaluator.py", lines: "L10-L58", kind: "FLOW",
+        plain: "The exam grader: freezes weights, turns off dropout, runs the model across fixed validation batches, and reports loss, perplexity, and tokenizer-independent Bits-Per-Byte.",
+        does: [
+          "Decorated with `@torch.no_grad()` (saves memory, skips backprop graph); saves `was_training` and switches to `model.eval()` so dropout turns off.",
+          "Loops over fixed validation batches yielded by [[DATA_VAL]], running [[M_GPT_FWD]] inside `torch.autocast('cuda', amp_dtype)` to score each batch.",
+          "Accumulates pure `metrics['ce_loss']` (ignoring any MoE routing aux loss so dense vs. MoE scores stay 100% fair) plus averages any extra metrics separately.",
+          "Restores `model.train()` if it was training before `evaluate()` was called.",
+          "Computes `val_ce_loss`, `val_ppl = exp(min(val_ce, 20.0))`, and `val_bpb = val_ce / ((val_bytes / val_tokens) * ln(2))`."
+        ],
+        inputs: "model: BaseLM, data: MemmapDataLoader\nbatch_size: 8, context_length: 1024, eval_batches: 32\ndevice: 'cuda', amp_dtype: torch.bfloat16",
+        outputs: "{'val_ce_loss': 3.42, 'val_ppl': 30.57, 'val_bpb': 1.24}",
+        sideEffects: "Temporarily toggles `model.eval()` then restores previous mode; zero weight changes."
+      },
+
+      // --- SAMPLE ---
+      S_MAIN: {
+        id: "S-1", name: "sample.main()", short: "Inference CLI", file: "scripts/sample.py", lines: "L12-L54", kind: "ROOT",
+        plain: "Your text-generation command. Give it a saved checkpoint (or an untrained YAML config to smoke-test) and a prompt, and it prints the model's continuation.",
+        does: [
+          "Parses mutually exclusive `--ckpt` (trained model) OR `--config` (fresh untrained weights), plus `--prompt`, `--max-tokens`, `--temperature`, `--top-k`, `--top-p`, and optional `--tokenizer`.",
+          "Calls [[M_BUILD]] to create the model on GPU (and loads checkpoint weights when `--ckpt` is given).",
+          "Infers the tokenizer name from `data_dir` suffix (e.g. `fineweb_edu__gpt2` → `'gpt2'`) and calls [[TOK_BUILD]] to load it.",
+          "Prints total & non-embedding parameter counts, converts your prompt to token IDs via [[TOK_ENC]], and wraps them into a `(1, T)` GPU tensor.",
+          "Calls [[S_GEN]] to autoregressively sample new token IDs, then calls [[TOK_DEC]] to turn the generated IDs back into readable text and prints it."
+        ],
+        inputs: "CLI flags:\n--ckpt runs/gpt2_64m_fineweb_edu_200m/best.pt\n--prompt 'The main reason planets orbit the sun is'\n--max-tokens 80 --temperature 0.8 --top-k 50 --top-p 0.95",
+        outputs: "None (prints param counts + generated text to terminal)",
+        sideEffects: "Loads model onto GPU; read-only on disk."
+      },
+      S_GEN: {
+        id: "S-2", name: "generate()", short: "Temp · Top-K · Top-P", file: "engine/generate.py", lines: "L7-L51", kind: "FLOW",
+        plain: "Generates text one token at a time: asks the model what should come next, shapes the probabilities using temperature/top-k/top-p, picks a token, glues it onto the prompt, and repeats.",
+        does: [
+          "Runs under `@torch.inference_mode()` + `model.eval()` (fastest mode with dropout and autograd disabled).",
+          "In each loop iteration (up to `max_new_tokens`): slices the last `context_size` tokens (`idx[:, -context_size:]`) so context never overflows, calls [[M_GPT_FWD]] with `targets=None`, and keeps only the last token's scores `logits[:, -1, :]`.",
+          "If `temperature <= 0`: picks the single highest-scoring token (`argmax`, greedy decoding).",
+          "Otherwise: divides logits by `temperature`, optionally masks all tokens outside the highest `top_k` to `-inf`, optionally applies nucleus (`top_p`) filtering keeping only the smallest set of tokens whose cumulative probability exceeds `top_p`, runs `softmax`, and samples 1 token with `torch.multinomial`.",
+          "Appends `idx_next` onto `idx` along `dim=1`, and stops early if `eos_token_id` (`50256`, `<|endoftext|>`) is generated."
+        ],
+        inputs: "model: BaseLM\nidx: Tensor[int64, (1, 8), cuda]\nmax_new_tokens: 80, context_size: 1024\ntemperature: 0.8, top_k: 50, top_p: 0.95, eos_token_id: 50256",
+        outputs: "idx: Tensor[int64, (1, 8 + generated_len), cuda]",
+        sideEffects: "Switches model to `eval()` mode; zero weight changes."
+      }
+    };
+
+    // =========================================================================
+    // 4 ENTRY-POINT TREES
+    // =========================================================================
+    const ROOTS = [
+      {
+        key: "prepare", label: "prepare.py", tag: "Data",
+        goal: "Convert raw text or streaming Hugging Face datasets into compact `train.bin`, `val.bin`, and `meta.json`.",
+        steps: ["Parse CLI", "Load Tokenizer", "Encode + EOT", "Flush .bin Shards", "Write meta.json"],
+        defaultOpen: ["0", "0.0", "0.1"],
+        tree: {
+          ref: "P1",
+          children: [
+            { ref: "P2", edge: "--source local", children: [{ ref: "TOK_BUILD", children: [{ ref: "TOK_INIT" }] }, { ref: "TOK_ENC" }] },
+            { ref: "P3", edge: "--source hf", children: [{ ref: "TOK_BUILD", children: [{ ref: "TOK_INIT" }] }, { ref: "TOK_ENC" }] }
+          ]
+        }
+      },
+      {
+        key: "train", label: "train.py", tag: "Train",
+        goal: "Train any registered model on RTX 3060 in `bf16`, log metrics to `metrics.jsonl`, and save `best.pt` & `last.pt`.",
+        steps: ["Open .bin Shards", "Build Model", "Init Trainer", "Train Loop (bf16)", "Eval + Checkpoint"],
+        defaultOpen: ["0", "0.3"],
+        tree: {
+          ref: "T_MAIN",
+          children: [
+            { ref: "DATA_INIT" },
+            {
+              ref: "M_BUILD",
+              children: [
+                {
+                  ref: "M_GPT_INIT",
+                  children: [
+                    { ref: "M_BLK_INIT", edge: "× n_layers", children: [{ ref: "M_NORM_INIT" }, { ref: "M_ATTN_INIT" }, { ref: "M_FFN_INIT" }] },
+                    { ref: "M_INIT_W" }
+                  ]
+                }
+              ]
+            },
+            {
+              ref: "TR_INIT",
+              children: [{ ref: "TR_SEED" }, { ref: "TR_OPT" }, { ref: "TR_LOAD", edge: "if --resume" }]
+            },
+            {
+              ref: "TR_LOOP", edge: "1..max_steps",
+              children: [
+                { ref: "TR_LR" },
+                { ref: "DATA_BATCH", edge: "× grad_accum", children: [{ ref: "DATA_SLICE" }] },
+                {
+                  ref: "M_GPT_FWD", edge: "× grad_accum",
+                  children: [
+                    { ref: "M_BLK_FWD", edge: "× n_layers", children: [{ ref: "M_NORM_FWD" }, { ref: "M_ATTN_FWD" }, { ref: "M_FFN_FWD" }] }
+                  ]
+                },
+                { ref: "M_POST_STEP", edge: "MoE hook" },
+                {
+                  ref: "EVAL_FN", edge: "every eval_every",
+                  children: [{ ref: "DATA_VAL", children: [{ ref: "DATA_SLICE" }] }, { ref: "M_GPT_FWD", edge: "no_grad" }]
+                },
+                { ref: "TR_SAVE", edge: "last / best" }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        key: "eval", label: "eval.py", tag: "Eval",
+        goal: "Grade any saved checkpoint deterministically on its own or an out-of-distribution validation set.",
+        steps: ["Load .pt Ckpt", "Open val.bin", "Rebuild Model", "Run evaluate()"],
+        defaultOpen: ["0", "0.2"],
+        tree: {
+          ref: "EVAL_MAIN",
+          children: [
+            { ref: "DATA_INIT" },
+            { ref: "M_BUILD", children: [{ ref: "M_GPT_INIT" }] },
+            {
+              ref: "EVAL_FN",
+              children: [
+                { ref: "DATA_VAL", children: [{ ref: "DATA_SLICE" }] },
+                { ref: "M_GPT_FWD", children: [{ ref: "M_BLK_FWD", children: [{ ref: "M_NORM_FWD" }, { ref: "M_ATTN_FWD" }, { ref: "M_FFN_FWD" }] }] }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        key: "sample", label: "sample.py", tag: "Infer",
+        goal: "Load a trained checkpoint (or fresh config), encode a prompt, sample tokens autoregressively, and decode text.",
+        steps: ["Load Model", "Load Tokenizer", "Encode Prompt", "generate() Loop", "Decode Text"],
+        defaultOpen: ["0", "0.3"],
+        tree: {
+          ref: "S_MAIN",
+          children: [
+            { ref: "M_BUILD", children: [{ ref: "M_GPT_INIT" }] },
+            { ref: "TOK_BUILD", children: [{ ref: "TOK_INIT" }] },
+            { ref: "TOK_ENC" },
+            {
+              ref: "S_GEN", edge: "× max_tokens",
+              children: [
+                { ref: "M_GPT_FWD", edge: "targets=None", children: [{ ref: "M_BLK_FWD", children: [{ ref: "M_NORM_FWD" }, { ref: "M_ATTN_FWD" }, { ref: "M_FFN_FWD" }] }] }
+              ]
+            },
+            { ref: "TOK_DEC" }
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // STATE + TIDY TOP-DOWN TREE LAYOUT ENGINE
+    // =========================================================================
+    const NODE_W = 248;
+    const NODE_H = 78;
+    const H_GAP = 28;
+    const V_GAP = 68;
+
+    const state = {
+      rootKey: "train",
+      selectedPath: "0",
+      expanded: new Set(["0", "0.3"]),
+      showOverview: true,
+      copied: false,
+      tx: 0, ty: 0, scale: 1
+    };
+
+    function getRoot() {
+      return ROOTS.find(r => r.key === state.rootKey) || ROOTS[1];
+    }
+
+    function indexAll(node, path = "0", parentPath = null, map = new Map()) {
+      const children = node.children || [];
+      const childPaths = children.map((_, i) => `${path}.${i}`);
+      map.set(path, {
+        path, parentPath, childPaths,
+        ref: node.ref,
+        edge: node.edge || null,
+        contract: NODES[node.ref]
+      });
+      children.forEach((ch, i) => indexAll(ch, `${path}.${i}`, path, map));
+      return map;
+    }
+
+    // Compute clean non-overlapping (x, y) coordinates for visible nodes
+    function layoutTree(rootPath, treeMap) {
+      const positions = new Map();
+      let nextLeafX = 0;
+
+      function place(path, depth) {
+        const item = treeMap.get(path);
+        const visibleChildren = state.expanded.has(path) ? item.childPaths : [];
+        const y = depth * (NODE_H + V_GAP);
+
+        if (visibleChildren.length === 0) {
+          const x = nextLeafX * (NODE_W + H_GAP);
+          nextLeafX += 1;
+          positions.set(path, { x, y });
+          return x;
+        }
+        const childXs = visibleChildren.map(cp => place(cp, depth + 1));
+        const x = (childXs[0] + childXs[childXs.length - 1]) / 2;
+        positions.set(path, { x, y });
+        return x;
+      }
+
+      place(rootPath, 0);
+      return positions;
+    }
+
+    function activeAncestors(path) {
+      const set = new Set([path]);
+      const parts = path.split(".");
+      for (let i = 1; i < parts.length; i++) set.add(parts.slice(0, i).join("."));
+      return set;
+    }
+
+    function kindVars(kind) {
+      const k = kind.toLowerCase();
+      return { bg: `var(--${k}-bg)`, stroke: `var(--${k}-stroke)`, text: `var(--${k}-text)` };
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderTabs() {
+      document.getElementById("tabs").innerHTML = ROOTS.map(r => `
+        <button class="tab ${r.key === state.rootKey ? "active" : ""}" data-root="${r.key}">
+          <span class="mono">${r.label}</span>
+          <span>· ${r.tag}</span>
+        </button>
+      `).join("");
+    }
+
+    function renderOverview(root) {
+      const strip = document.getElementById("summary-strip");
+      strip.classList.toggle("hidden", !state.showOverview);
+      document.getElementById("btn-overview").textContent = state.showOverview ? "Hide Overview" : "Show Overview";
+      strip.innerHTML = `
+        <div class="summary-goal">
+          <span class="goal-tag">Goal</span>
+          <span>${fmt(root.goal)}</span>
+        </div>
+        <div class="flow-steps">
+          ${root.steps.map((s, i) => `
+            <span class="flow-pill"><b>${i + 1}</b>${s}</span>
+            ${i < root.steps.length - 1 ? '<span class="flow-arrow">→</span>' : ""}
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function applyTransform() {
+      document.getElementById("viewport").setAttribute(
+        "transform",
+        `translate(${state.tx.toFixed(1)}, ${state.ty.toFixed(1)}) scale(${state.scale.toFixed(3)})`
+      );
+    }
+
+    function fitToView(positions) {
+      const pane = document.getElementById("canvas-pane");
+      const pw = pane.clientWidth || 800;
+      const ph = pane.clientHeight || 560;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      positions.forEach(({ x, y }) => {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + NODE_W);
+        maxY = Math.max(maxY, y + NODE_H + 16);
+      });
+      const bw = Math.max(1, maxX - minX);
+      const bh = Math.max(1, maxY - minY);
+      const padX = 48, padY = 64;
+      const s = Math.min(1.08, Math.max(0.35, Math.min((pw - padX * 2) / bw, (ph - padY * 2) / bh)));
+      state.scale = s;
+      state.tx = (pw - bw * s) / 2 - minX * s;
+      state.ty = Math.max(56, (ph - bh * s) / 2 - minY * s);
+      applyTransform();
+    }
+
+    let lastPositions = new Map();
+
+    function renderDiagram(treeMap, shouldFit = false) {
+      const positions = layoutTree("0", treeMap);
+      lastPositions = positions;
+      const activeSet = activeAncestors(state.selectedPath);
+
+      const edgesHtml = [];
+      const nodesHtml = [];
+
+      positions.forEach((pos, path) => {
+        const item = treeMap.get(path);
+        const c = item.contract;
+        const kv = kindVars(c.kind);
+        const isSelected = path === state.selectedPath;
+        const isOnActivePath = activeSet.has(path);
+        const hasChildren = item.childPaths.length > 0;
+        const isExpanded = state.expanded.has(path);
+
+        // Draw curved downward arrow from parent
+        if (item.parentPath && positions.has(item.parentPath)) {
+          const pPos = positions.get(item.parentPath);
+          const x1 = pPos.x + NODE_W / 2;
+          const y1 = pPos.y + NODE_H + 8;
+          const x2 = pos.x + NODE_W / 2;
+          const y2 = pos.y - 2;
+          const midY = (y1 + y2) / 2;
+          const edgeActive = isOnActivePath && activeSet.has(item.parentPath);
+
+          edgesHtml.push(`
+            <path d="M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}"
+                  fill="none"
+                  stroke="${edgeActive ? "var(--wire-active)" : "var(--wire)"}"
+                  stroke-width="${edgeActive ? 2.4 : 1.7}"
+                  marker-end="url(#${edgeActive ? "arrow-active" : "arrow"})" />
+          `);
+
+          if (item.edge) {
+            const lx = x1 * 0.25 + x2 * 0.75;
+            const ly = y1 * 0.25 + y2 * 0.75;
+            const w = item.edge.length * 6.3 + 14;
+            edgesHtml.push(`
+              <rect x="${lx - w / 2}" y="${ly - 10}" width="${w}" height="18" rx="9"
+                    fill="var(--panel)" stroke="var(--border)" stroke-width="1" />
+              <text x="${lx}" y="${ly + 2.5}" text-anchor="middle"
+                    font-family="'Google Sans Code', 'JetBrains Mono', ui-monospace, monospace" font-size="10"
+                    fill="var(--muted)">${item.edge}</text>
+            `);
+          }
+        }
+
+        const displayName = c.name.length > 29 ? c.name.slice(0, 28) + "…" : c.name;
+
+        // Node Card SVG (Top strip shows exact file path + [ID]; body shows symbol + short desc + kind)
+        nodesHtml.push(`
+          <g class="node-group" data-select="${path}" transform="translate(${pos.x}, ${pos.y})">
+            <rect class="node-card" x="0" y="0" width="${NODE_W}" height="${NODE_H}" rx="11"
+                  fill="${kv.bg}"
+                  stroke="${kv.stroke}"
+                  stroke-width="${isSelected ? 2.6 : 1.5}" />
+            ${isSelected ? `<rect x="-4" y="-4" width="${NODE_W + 8}" height="${NODE_H + 8}" rx="14" fill="none" stroke="${kv.stroke}" stroke-opacity="0.35" stroke-width="2" />` : ""}
+
+            <!-- Left accent bar -->
+            <rect x="0" y="10" width="4" height="${NODE_H - 20}" rx="2" fill="${kv.stroke}" />
+
+            <!-- Top Row: File path + Node ID -->
+            <text x="13" y="17" font-family="'Google Sans Code', 'JetBrains Mono', ui-monospace, monospace" font-size="9.5" fill="var(--muted)">${c.file}</text>
+            <text x="${NODE_W - 11}" y="17" text-anchor="end" font-family="'Google Sans Code', 'JetBrains Mono', ui-monospace, monospace" font-size="9.5" font-weight="700" fill="${kv.text}">[${c.id}]</text>
+
+            <!-- Subtle divider under file header -->
+            <line x1="12" y1="24" x2="${NODE_W - 11}" y2="24" stroke="${kv.stroke}" stroke-opacity="0.22" stroke-width="1" />
+
+            <!-- Symbol Name -->
+            <text x="13" y="44" font-family="'Google Sans Code', 'JetBrains Mono', ui-monospace, monospace" font-size="11.5" font-weight="700" fill="var(--text)">${displayName}</text>
+
+            <!-- Bottom Row: Short Subtitle + Kind Tag -->
+            <text x="13" y="61" font-family="'Google Sans', sans-serif" font-size="10.8" fill="var(--muted)">${c.short}</text>
+            <text x="${NODE_W - 11}" y="61" text-anchor="end" font-family="'Google Sans', sans-serif" font-size="9" font-weight="700" letter-spacing="0.06em" fill="${kv.text}" opacity="0.85">${c.kind}</text>
+
+            <!-- Expand / Collapse Pill on bottom edge -->
+            ${hasChildren ? `
+              <g class="node-toggle" data-toggle="${path}" transform="translate(${NODE_W / 2}, ${NODE_H})">
+                <circle cx="0" cy="0" r="10" fill="var(--panel)" stroke="${kv.stroke}" stroke-width="1.6" />
+                <text x="0" y="3.8" text-anchor="middle" font-family="'Google Sans', sans-serif" font-size="13" font-weight="700" fill="${kv.text}">${isExpanded ? "−" : "+"}</text>
+              </g>
+            ` : ""}
+          </g>
+        `);
+      });
+
+      document.getElementById("edges-layer").innerHTML = edgesHtml.join("");
+      document.getElementById("nodes-layer").innerHTML = nodesHtml.join("");
+
+      if (shouldFit) fitToView(positions);
+      else applyTransform();
+    }
+
+    function renderInspector(treeMap) {
+      const item = treeMap.get(state.selectedPath) || treeMap.get("0");
+      const c = item.contract;
+      const parent = item.parentPath ? treeMap.get(item.parentPath) : null;
+      const children = item.childPaths.map(cp => treeMap.get(cp));
+      const childMap = new Map(children.map(ch => [ch.ref, ch.path]));
+      const askRef = `In [${c.id}] ${c.file}::${c.name} (${c.lines}), `;
+
+      document.getElementById("inspector").innerHTML = `
+        <div class="insp-head">
+          <div>
+            <span class="id-badge ${c.kind}">[${c.id}] ${c.kind}</span>
+            <div class="insp-title">${c.name}</div>
+            <div class="insp-file">${c.file} · ${c.lines}</div>
+          </div>
+          <button id="btn-copy" class="btn primary" data-ref="${askRef.replace(/"/g, "&quot;")}">
+            ${state.copied ? "Copied ✓" : "Copy Ask Ref"}
+          </button>
+        </div>
+
+        <div>
+          <div class="section-label">In Plain English</div>
+          <div class="plain-box">${fmt(c.plain)}</div>
+        </div>
+
+        <div>
+          <div class="section-label">Called By</div>
+          ${parent
+            ? `<div class="chip-row"><button class="jump-chip" data-jump="${parent.path}">↑ [${parent.contract.id}] ${parent.contract.name}</button></div>`
+            : `<div class="muted-note">CLI Entry Point (User runs this directly)</div>`
+          }
+        </div>
+
+        <div>
+          <div class="section-label">Calls</div>
+          ${children.length > 0
+            ? `<div class="chip-row">${children.map(ch => `<button class="jump-chip" data-jump="${ch.path}">↓ [${ch.contract.id}] ${ch.contract.name}</button>`).join("")}</div>`
+            : `<div class="muted-note">None — Leaf function (stop here)</div>`
+          }
+        </div>
+
+        <div>
+          <div class="section-label">Input → Output Contract</div>
+          <div class="io-stack">
+            <div class="io-box">
+              <div class="section-label" style="margin-bottom:4px">Input</div>
+              <pre>${fmtIO(c.inputs)}</pre>
+            </div>
+            <div class="io-divider">↓</div>
+            <div class="io-box">
+              <div class="section-label" style="margin-bottom:4px">Output</div>
+              <pre>${fmtIO(c.outputs)}</pre>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">All Work Done Inside (In Order)</div>
+          <ol class="steps-list">
+            ${c.does.map((d, idx) => `<li><span class="step-num">${idx + 1}</span><span>${fmt(d, childMap)}</span></li>`).join("")}
+          </ol>
+        </div>
+
+        <div>
+          <div class="section-label">Side Effects</div>
+          <div class="effect-box">${fmt(c.sideEffects)}</div>
+        </div>
+      `;
+    }
+
+    function render(shouldFit = false) {
+      const root = getRoot();
+      const treeMap = indexAll(root.tree);
+      if (!treeMap.has(state.selectedPath)) state.selectedPath = "0";
+      renderTabs();
+      renderOverview(root);
+      renderDiagram(treeMap, shouldFit);
+      renderInspector(treeMap);
+    }
+
+    function centerNode(path) {
+      const pos = lastPositions.get(path);
+      if (!pos) return;
+      const pane = document.getElementById("canvas-pane");
+      const pw = pane.clientWidth || 800;
+      const ph = pane.clientHeight || 560;
+      state.tx = pw / 2 - (pos.x + NODE_W / 2) * state.scale;
+      state.ty = ph / 2 - (pos.y + NODE_H / 2) * state.scale;
+      applyTransform();
+    }
+
+    // =========================================================================
+    // INTERACTIONS (Click, Expand/Collapse, Jump, Pan & Zoom)
+    // =========================================================================
+    document.addEventListener("click", e => {
+      const tab = e.target.closest("[data-root]");
+      if (tab) {
+        state.rootKey = tab.dataset.root;
+        const root = getRoot();
+        state.selectedPath = "0";
+        state.expanded = new Set(root.defaultOpen);
+        state.copied = false;
+        render(true);
+        return;
+      }
+
+      const toggle = e.target.closest("[data-toggle]");
+      if (toggle) {
+        e.stopPropagation();
+        const p = toggle.dataset.toggle;
+        const prevPos = lastPositions.get(p);
+        if (state.expanded.has(p)) state.expanded.delete(p);
+        else state.expanded.add(p);
+        render(false);
+        const nextPos = lastPositions.get(p);
+        if (prevPos && nextPos) {
+          state.tx += (prevPos.x - nextPos.x) * state.scale;
+          state.ty += (prevPos.y - nextPos.y) * state.scale;
+          applyTransform();
+        }
+        return;
+      }
+
+      const node = e.target.closest("[data-select]");
+      if (node) {
+        state.selectedPath = node.dataset.select;
+        state.copied = false;
+        render(false);
+        return;
+      }
+
+      const jump = e.target.closest("[data-jump]");
+      if (jump) {
+        const target = jump.dataset.jump;
+        const parts = target.split(".");
+        for (let i = 1; i < parts.length; i++) state.expanded.add(parts.slice(0, i).join("."));
+        state.selectedPath = target;
+        state.copied = false;
+        render(false);
+        centerNode(target);
+        return;
+      }
+
+      const copy = e.target.closest("#btn-copy");
+      if (copy) {
+        const text = copy.dataset.ref;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        state.copied = true;
+        render(false);
+        setTimeout(() => { state.copied = false; render(false); }, 1600);
+      }
+    });
+
+    document.getElementById("btn-overview").addEventListener("click", () => {
+      state.showOverview = !state.showOverview;
+      render(false);
+    });
+
+    document.getElementById("btn-theme").addEventListener("click", e => {
+      document.body.classList.toggle("light");
+      e.target.textContent = document.body.classList.contains("light") ? "Dark Mode" : "Light Mode";
+    });
+
+    document.getElementById("zoom-in").addEventListener("click", () => {
+      state.scale = Math.min(2.2, state.scale * 1.18);
+      applyTransform();
+    });
+    document.getElementById("zoom-out").addEventListener("click", () => {
+      state.scale = Math.max(0.28, state.scale / 1.18);
+      applyTransform();
+    });
+    document.getElementById("zoom-fit").addEventListener("click", () => fitToView(lastPositions));
+
+    document.getElementById("tree-expand").addEventListener("click", () => {
+      const treeMap = indexAll(getRoot().tree);
+      state.expanded = new Set(treeMap.keys());
+      render(true);
+    });
+    document.getElementById("tree-collapse").addEventListener("click", () => {
+      state.expanded = new Set(["0"]);
+      state.selectedPath = "0";
+      render(true);
+    });
+
+    // Pan & Zoom on Canvas
+    const pane = document.getElementById("canvas-pane");
+    let dragging = false, startX = 0, startY = 0, origTx = 0, origTy = 0;
+
+    pane.addEventListener("mousedown", e => {
+      if (e.target.closest(".node-group") || e.target.closest(".canvas-toolbar")) return;
+      dragging = true;
+      pane.classList.add("dragging");
+      startX = e.clientX; startY = e.clientY;
+      origTx = state.tx; origTy = state.ty;
+    });
+    window.addEventListener("mousemove", e => {
+      if (!dragging) return;
+      state.tx = origTx + (e.clientX - startX);
+      state.ty = origTy + (e.clientY - startY);
+      applyTransform();
+    });
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+      pane.classList.remove("dragging");
+    });
+
+    pane.addEventListener("wheel", e => {
+      e.preventDefault();
+      const rect = pane.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const nextScale = Math.min(2.2, Math.max(0.28, state.scale * factor));
+      state.tx = mx - (mx - state.tx) * (nextScale / state.scale);
+      state.ty = my - (my - state.ty) * (nextScale / state.scale);
+      state.scale = nextScale;
+      applyTransform();
+    }, { passive: false });
+
+    window.addEventListener("resize", () => fitToView(lastPositions));
+
+    render(true);
+  </script>
+</body>
+</html>

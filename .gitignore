@@ -1,2 +1,7 @@
 .venv
 __pycache__
+runs/
+data/processed/
+__pycache__/
+*.pyc
+draft/
