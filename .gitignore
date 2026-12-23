@@ -1,2 +1,18 @@
-.venv
-__pycache__
+# Environments & Python caches
+.venv/
+__pycache__/
+*.pyc
+
+# Training runs, checkpoints, model weights & logs
+runs/
+*.pt
+*.pth
+*.safetensors
+events.out.tfevents.*
+
+# Prepared / tokenized datasets
+data/processed/
+*.bin
+
+# Scratch drafts
+draft/

@@ -1,0 +1,43 @@
+# ==============================================================================
+# Controlled 64M Architecture Comparison — Model 1: Original GPT-2 (2019)
+#
+# Matched 3-Model Spec (all share FineWeb-Edu + GPT-2 BPE 50,257 + 12L + ctx=1024):
+#   1. GPT-2      : 64.1M total (37.8M non-emb) | MHA 8H, GELU d_ff=2048, Learned Pos
+#   2. Qwen 3     : 64.3M total (38.5M non-emb) | GQA 8Q/2KV, QK-Norm, RoPE, RMSNorm, SwiGLU d_ff=1664
+#   3. Mini-LFM3  : 64.3M total (38.6M non-emb) | 6 Conv(k=7) + 3 SWA(w=256) + 3 Global GQA, SwiGLU d_ff=1536
+#
+# Keep the entire `train:` block identical across all 3 models for a fair comparison.
+# ==============================================================================
+
+run_name: gpt2_64m_fineweb_edu_200m
+data_dir: data/processed/fineweb_edu__gpt2
+
+model:
+  arch: gpt2
+  vocab_size: 50257
+  context_length: 1024
+  emb_dim: 512
+  n_heads: 8                # head_dim = 64 (authentic GPT-2; enables 4:1 GQA in Qwen 3 & LFM3)
+  n_layers: 12              # mirrors LFM3's 24-layer ratio cleanly (6 Conv + 3 SWA + 3 Global)
+  drop_rate: 0.0            # standard for single-epoch LLM pretraining on unique tokens
+  qkv_bias: true            # authentic original GPT-2
+  tie_weights: true         # authentic original GPT-2 (keep tied across all 3 models)
+  use_sdpa: true            # FlashAttention / SDPA (identical math, faster & lower VRAM)
+  grad_checkpoint: false    # 6.88 GB / 12 GB VRAM verified on RTX 3060 at batch_size=8
+
+train:
+  seed: 42
+  batch_size: 8             # micro-batch verified at 6.88 GB peak VRAM on RTX 3060 12 GB
+  grad_accum_steps: 4       # effective batch = 8 * 4 * 1024 = 32,768 tokens/step
+  max_steps: 6104           # 6,104 * 32,768 = 200,015,872 (~200M tokens; ~1.4 hrs w/ compile)
+  warmup_steps: 300         # ~5% linear warmup
+  max_lr: 6.0e-4
+  min_lr: 6.0e-5            # 10% of max_lr (cosine decay)
+  weight_decay: 0.1         # applied to 2D+ weights only
+  betas: [0.9, 0.95]
+  grad_clip: 1.0
+  amp: true                 # native bfloat16 on RTX 3060
+  compile: true             # ~1.3x speedup on Linux + CUDA (first step compiles ~30s)
+  log_every: 25
+  eval_every: 250           # ~every 3.5 min; saves last.pt atomically for power-cut safety
+  eval_batches: 32          # 32 * 8 * 1024 = 262,144 fixed deterministic validation tokens

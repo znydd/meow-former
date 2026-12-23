@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LFM3 Architecture Blueprint (Liquid AI · Tri-Hybrid)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500;600;700&family=Google+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <style>
+    /* Anthropic Warm Editorial Paper (Default) */
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-alt: #F4F1E8;
+      --border: #E5E0D5;
+      --border-strong: #C9C2B4;
+      --text: #191918;
+      --muted: #6C6860;
+      --wire: #6F6A60;
+      --rule: #252421;
+
+      /* Earthy Anthropic-styled Operator Palette */
+      --io-fill: #F3F0E8;
+      --io-stroke: #756F64;
+      --io-text: #2F2D28;
+
+      --conv-fill: #FBF0EB;
+      --conv-stroke: #C8623E;
+      --conv-text: #8A3A1E;
+
+      --swa-fill: #EDF3F9;
+      --swa-stroke: #3E6B99;
+      --swa-text: #22466B;
+
+      --attn-fill: #EBF4EF;
+      --attn-stroke: #487A60;
+      --attn-text: #254F3A;
+
+      --norm-fill: #FCF5E7;
+      --norm-stroke: #B57C2E;
+      --norm-text: #7A4E12;
+
+      --ffn-fill: #F4EFFA;
+      --ffn-stroke: #765B9A;
+      --ffn-text: #4B356B;
+
+      --resid-fill: #FAF0F0;
+      --resid-stroke: #B24C4C;
+      --resid-text: #7F2C2C;
+
+      --shape-bg: #262522;
+      --shape-text: #F6F3EB;
+
+      --mask-allow: #DCEEE4;
+      --mask-swa: #DCE8F5;
+      --mask-block: #F8E5E5;
+      --mask-allow-text: #23533B;
+      --mask-swa-text: #22466B;
+      --mask-block-text: #9E3333;
+    }
+
+    /* Anthropic Warm Obsidian Dark Mode */
+    body.dark {
+      --bg: #141413;
+      --surface: #1A1917;
+      --surface-alt: #22211E;
+      --border: #2F2D29;
+      --border-strong: #4A463F;
+      --text: #F2EFE7;
+      --muted: #9A9488;
+      --wire: #958F83;
+      --rule: #D7D2C6;
+
+      --io-fill: #242320;
+      --io-stroke: #928C80;
+      --io-text: #E5E1D8;
+
+      --conv-fill: #2B1D17;
+      --conv-stroke: #E28360;
+      --conv-text: #F4BBA4;
+
+      --swa-fill: #18232E;
+      --swa-stroke: #6E9FD1;
+      --swa-text: #B8D4F0;
+
+      --attn-fill: #17271F;
+      --attn-stroke: #6FB08E;
+      --attn-text: #B2DFC7;
+
+      --norm-fill: #2B2315;
+      --norm-stroke: #D8A24E;
+      --norm-text: #F1D0A1;
+
+      --ffn-fill: #231D2D;
+      --ffn-stroke: #A78CCB;
+      --ffn-text: #D9C9EE;
+
+      --resid-fill: #2D1A1A;
+      --resid-stroke: #DC7878;
+      --resid-text: #F5BABA;
+
+      --shape-bg: #2E2C27;
+      --shape-text: #EFECE3;
+
+      --mask-allow: #1B3629;
+      --mask-swa: #1A2F45;
+      --mask-block: #3B1E1E;
+      --mask-allow-text: #9AD7B6;
+      --mask-swa-text: #9BC5ED;
+      --mask-block-text: #F2A4A4;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px 22px 32px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .page {
+      max-width: 1740px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Header (GPT-2 blueprint structure + Anthropic editorial typography) */
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-block h1 {
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 1.62rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .title-block p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .pill-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .pill.io    { background: var(--io-fill);    border-color: var(--io-stroke);    color: var(--io-text); }
+    .pill.conv  { background: var(--conv-fill);  border-color: var(--conv-stroke);  color: var(--conv-text); }
+    .pill.swa   { background: var(--swa-fill);   border-color: var(--swa-stroke);   color: var(--swa-text); }
+    .pill.attn  { background: var(--attn-fill);  border-color: var(--attn-stroke);  color: var(--attn-text); }
+    .pill.norm  { background: var(--norm-fill);  border-color: var(--norm-stroke);  color: var(--norm-text); }
+    .pill.ffn   { background: var(--ffn-fill);   border-color: var(--ffn-stroke);   color: var(--ffn-text); }
+    .pill.resid { background: var(--resid-fill); border-color: var(--resid-stroke); color: var(--resid-text); }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .segmented button.active {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    button.theme-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.theme-btn:hover { border-color: var(--border-strong); }
+
+    /* Level-1 Row: Whole Architecture (Panel 1) + Inside One Decoder Layer (Panel 2) */
+    .top-blueprint-grid {
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* Level-2 Row: Zoom into All 3 Internal Sub-Components (Panels 3, 4, 5) */
+    .zoom-blueprint-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.24fr 0.96fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* Bottom Reference Row */
+    .ref-grid {
+      display: grid;
+      grid-template-columns: 1.18fr 1fr;
+      gap: 18px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-header h2 {
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 1.08rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 23px;
+      height: 23px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      font-family: "Google Sans Code", monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .panel-tag {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .svg-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .box-title {
+      font-family: "Google Sans", -apple-system, sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    .box-sub {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+      text-anchor: middle;
+    }
+
+    .shape-text {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      fill: var(--shape-text);
+      text-anchor: middle;
+    }
+
+    .wire-label {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 10.2px;
+      fill: var(--muted);
+    }
+
+    .math-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--norm-stroke);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 0.76rem;
+      line-height: 1.72;
+      color: var(--text);
+    }
+
+    .math-box strong {
+      font-family: "Google Sans", sans-serif;
+      color: var(--text);
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.8rem;
+    }
+
+    .math-box.conv-box { border-left-color: var(--conv-stroke); }
+    .math-box.ffn-box  { border-left-color: var(--ffn-stroke); }
+
+    /* Compact Layer Pattern Strip inside Panel 1 */
+    .pattern-strip {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pattern-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: "Google Sans Code", monospace;
+    }
+
+    .pattern-cells {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .pcell {
+      border-radius: 4px;
+      padding: 3px 2px;
+      text-align: center;
+      font-family: "Google Sans Code", monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      border: 1px solid;
+    }
+    .pcell.conv { background: var(--conv-fill); border-color: var(--conv-stroke); color: var(--conv-text); }
+    .pcell.swa  { background: var(--swa-fill);  border-color: var(--swa-stroke);  color: var(--swa-text); }
+    .pcell.full { background: var(--attn-fill); border-color: var(--attn-stroke); color: var(--attn-text); }
+
+    /* Booktabs Reference Tables */
+    .table-wrap { width: 100%; overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      font-family: "Google Sans Code", ui-monospace, monospace;
+    }
+
+    thead tr {
+      border-top: 1.5px solid var(--rule);
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-family: "Google Sans", sans-serif;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: var(--surface-alt);
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child { border-bottom: 1.5px solid var(--rule); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    tr.highlight td {
+      background: var(--conv-fill);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .spec-table td:first-child {
+      font-family: "Google Sans", sans-serif;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      width: 34%;
+    }
+
+    .spec-table td:last-child {
+      color: var(--muted);
+      font-size: 0.76rem;
+      line-height: 1.5;
+    }
+
+    .spec-table code {
+      color: var(--text);
+      background: var(--surface-alt);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.74rem;
+    }
+
+    @media (max-width: 1360px) {
+      .top-blueprint-grid,
+      .zoom-blueprint-grid,
+      .ref-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- HEADER -->
+    <header>
+      <div class="title-block">
+        <h1>LFM3 Tri-Hybrid Architecture Blueprint</h1>
+        <p>Liquid AI (2026) · Sandwich-RMSNorm Tri-Hybrid Decoder (Gated Short-Conv k=7 · Sliding-Window GQA w=256 · Global GQA)</p>
+      </div>
+      <div class="controls">
+        <div class="legend">
+          <span class="pill io"><span class="pill-dot" style="background:var(--io-stroke)"></span>Embeddings &amp; LM Head</span>
+          <span class="pill conv"><span class="pill-dot" style="background:var(--conv-stroke)"></span>Short-Conv (k=7)</span>
+          <span class="pill swa"><span class="pill-dot" style="background:var(--swa-stroke)"></span>Sliding GQA (w=256)</span>
+          <span class="pill attn"><span class="pill-dot" style="background:var(--attn-stroke)"></span>Global GQA</span>
+          <span class="pill norm"><span class="pill-dot" style="background:var(--norm-stroke)"></span>Sandwich RMSNorm &amp; Gates</span>
+          <span class="pill ffn"><span class="pill-dot" style="background:var(--ffn-stroke)"></span>SwiGLU FFN</span>
+          <span class="pill resid"><span class="pill-dot" style="background:var(--resid-stroke)"></span>Residual &amp; Weight Tying</span>
+        </div>
+
+        <div class="segmented" id="scaleToggle">
+          <button type="button" data-scale="official" class="active">LFM3-1.7B (Official · 24L)</button>
+          <button type="button" data-scale="mini64">Mini-LFM3 (64M · 12L)</button>
+        </div>
+
+        <button class="theme-btn" id="themeBtn" type="button">Dark Mode</button>
+      </div>
+    </header>
+
+    <!-- LEVEL 1: WHOLE ARCHITECTURE (PANEL 1) + INSIDE ONE BLOCK (PANEL 2) -->
+    <div class="top-blueprint-grid">
+
+      <!-- PANEL 1: END-TO-END LFM3 ARCHITECTURE -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2><span class="step-badge">1</span> End-to-End LFM3 Architecture</h2>
+          <span class="panel-tag" id="p1Tag">vocab_size = 128,000 · context = 256K · 24 layers</span>
+        </div>
+        <div class="svg-wrap" id="panel1Svg"></div>
+        <div class="pattern-strip" id="patternStrip"></div>
+      </section>
+
+      <!-- PANEL 2: INSIDE ONE LFM3 DECODER LAYER -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2><span class="step-badge">2</span> Inside One LFM3 Decoder Layer</h2>
+          <span class="panel-tag">Sandwich RMSNorm (4/layer) · shape unchanged</span>
+        </div>
+        <div class="svg-wrap" id="panel2Svg"></div>
+        <div class="math-box">
+          <strong>Sandwich RMSNorm Residual Flow (every layer):</strong>
+          h′ &nbsp;&nbsp;&nbsp;= h &nbsp;+ post_operator_norm( SequenceMixer( operator_norm(h) ) )<br/>
+          h_out = h′ + post_ffn_norm( SwiGLU( ffn_norm(h′) ) )
+        </div>
+      </section>
+    </div>
+
+    <!-- LEVEL 2: ZOOM INTO ALL 3 INTERNAL COMPONENTS (PANELS 3, 4, 5) -->
+    <div class="zoom-blueprint-grid">
+
+      <!-- PANEL 3: INSIDE GATED SHORT CONVOLUTION -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2><span class="step-badge">3</span> Inside Gated Short-Conv (Lfm3ShortConv)</h2>
+          <span class="panel-tag" id="p3Tag">13 / 24 layers · kernel_size = 7</span>
+        </div>
+        <div class="svg-wrap" id="panel3Svg"></div>
+        <div class="math-box conv-box">
+          <strong>Exact Short-Conv Equations (O(T · D · k), O(1) cache):</strong>
+          B, C, x = in_proj(u).chunk(3, dim=-1) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;// D → 3D<br/>
+          z = CausalDepthwiseConv1D(B ⊙ x, k=7, groups=D)<br/>
+          y = out_proj(C ⊙ z) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;// D → D
+        </div>
+      </section>
+
+      <!-- PANEL 4: INSIDE LFM3 ATTENTION (SWA & GLOBAL GQA) -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2><span class="step-badge">4</span> Inside LFM3 Attention (GQA + RoPE + σ Gate)</h2>
+          <div class="segmented" id="attnModeToggle">
+            <button type="button" data-amode="full" class="active">Global (Partial RoPE 0.5)</button>
+            <button type="button" data-amode="swa">SWA (w=256 · Full RoPE)</button>
+          </div>
+        </div>
+        <div class="svg-wrap" id="panel4Svg"></div>
+      </section>
+
+      <!-- PANEL 5: INSIDE SWIGLU FFN & RMSNORM -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2><span class="step-badge">5</span> Inside SwiGLU FFN &amp; RMSNorm</h2>
+          <span class="panel-tag" id="p5Tag">applied to every token · bias = False</span>
+        </div>
+        <div class="svg-wrap" id="panel5Svg"></div>
+        <div class="math-box ffn-box">
+          <strong>SwiGLU (bias = False, all layers):</strong>
+          SwiGLU(u) = down_proj( SiLU(gate_proj(u)) ⊙ up_proj(u) )<br/>
+          SiLU(x) &nbsp;&nbsp;= x · sigmoid(x)
+        </div>
+        <div class="math-box">
+          <strong>RMSNorm (no mean centering, no shift, ε = 1e-5):</strong>
+          rms = √( mean(x², dim=-1, keepdim=True) + 1e-5 )<br/>
+          out = (x / rms) · weight &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;// fp32 norm
+        </div>
+      </section>
+    </div>
+
+    <!-- LEVEL 3: COMPACT BOTTOM REFERENCE ROW -->
+    <div class="ref-grid">
+
+      <!-- MODEL SIZES TABLE -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>LFM3 Architecture Sizes (Official vs. meow-former 64M)</h2>
+          <span class="panel-tag">exact parameter parity check</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Params (Non-Emb)</th>
+                <th>Layers (C / S / F)</th>
+                <th>Hidden</th>
+                <th>GQA Heads</th>
+                <th>Head Dim</th>
+                <th>SwiGLU d_ff</th>
+                <th>Vocab</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="highlight">
+                <td>meow-former Mini-LFM3</td>
+                <td>64.34M (38.61M)</td>
+                <td>12 (6 / 3 / 3)</td>
+                <td>512</td>
+                <td>8Q / 2KV</td>
+                <td>64</td>
+                <td>1,536</td>
+                <td>50,257</td>
+              </tr>
+              <tr>
+                <td>LiquidAI LFM3-1.7B (Official)</td>
+                <td>1.73B (1.47B)</td>
+                <td>24 (13 / 5 / 6)</td>
+                <td>2,048</td>
+                <td>16Q / 4KV</td>
+                <td>128</td>
+                <td>7,680</td>
+                <td>128,000</td>
+              </tr>
+              <tr>
+                <td>meow-former GPT-2 (Done)</td>
+                <td>64.09M (37.83M)</td>
+                <td>12 (0 / 0 / 12)</td>
+                <td>512</td>
+                <td>8Q / 8KV</td>
+                <td>64</td>
+                <td>2,048 (GELU)</td>
+                <td>50,257</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- EXACT IMPLEMENTATION SPECS -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Exact LFM3 Implementation Specs</h2>
+          <span class="panel-tag">from LiquidAI/LFM3-1.7B config.json &amp; modeling_lfm3.py</span>
+        </div>
+        <div class="table-wrap">
+          <table class="spec-table">
+            <tbody>
+              <tr>
+                <td>Tri-Hybrid Invariants</td>
+                <td>Opens with Short-Conv; <strong>no two attention layers are adjacent</strong>; only <code>25%</code> of layers need full KV cache (~75% memory reduction).</td>
+              </tr>
+              <tr>
+                <td>Sandwich RMSNorm (4/layer)</td>
+                <td><code>operator_norm</code> + <code>post_operator_norm</code> + <code>ffn_norm</code> + <code>post_ffn_norm</code> (<code>ε = 1e-5</code>) bound activation outliers before residual adds.</td>
+              </tr>
+              <tr>
+                <td>Short-Conv (<code>k = 7</code>)</td>
+                <td><code>in_proj (D→3D)</code> → split <code>(B, C, x)</code> → depthwise causal conv on <code>B⊙x</code> (left-pad <code>6</code>) → <code>out_proj(C⊙z)</code>; inference stores only <code>L_cache = 6</code> vecs.</td>
+              </tr>
+              <tr>
+                <td>Differentiated / Partial RoPE</td>
+                <td>Computed in <code>float32</code>: <strong>SWA</strong> uses <code>100%</code> RoPE (<code>θ = 10,000</code>); <strong>Global</strong> uses <code>partial_rotary_factor = 0.5</code> (<code>θ = 1,000,000</code>, 50% NoPE pass-through).</td>
+              </tr>
+              <tr>
+                <td>QK-Norm &amp; Per-Head σ Gate</td>
+                <td>Per-head <code>q_norm</code> / <code>k_norm</code> before RoPE; parallel <code>gate_proj: Linear(D → H_q, bias=False)</code> multiplies each head output by <code>σ(·)</code> right before <code>o_proj</code>.</td>
+              </tr>
+              <tr>
+                <td>Embeddings &amp; Biases</td>
+                <td><strong>No learned positional embeddings</strong>; <code>tie_word_embeddings = True</code>; bias-free attention, SwiGLU, and LM head; <code>drop_rate = 0.0</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+  </div>
+
+  <script>
+    const SCALES = {
+      official: {
+        name: "LFM3-1.7B",
+        vocab: "128,000",
+        ctx: "256K",
+        nLayers: 24,
+        nConv: 13,
+        nSwa: 5,
+        nFull: 6,
+        d: 2048,
+        d3: 6144,
+        hq: 16,
+        hkv: 4,
+        dk: 128,
+        dkHalf: 64,
+        kvDim: 512,
+        dff: 7680,
+        layers: [
+          "conv","conv","full","conv","swa","conv",
+          "full","conv","swa","conv","full","conv",
+          "swa","conv","full","conv","swa","conv",
+          "full","conv","swa","conv","full","conv"
+        ]
+      },
+      mini64: {
+        name: "Mini-LFM3 64M",
+        vocab: "50,257",
+        ctx: "1,024",
+        nLayers: 12,
+        nConv: 6,
+        nSwa: 3,
+        nFull: 3,
+        d: 512,
+        d3: 1536,
+        hq: 8,
+        hkv: 2,
+        dk: 64,
+        dkHalf: 32,
+        kvDim: 128,
+        dff: 1536,
+        layers: [
+          "conv","swa","conv","full",
+          "conv","swa","conv","full",
+          "conv","swa","conv","full"
+        ]
+      }
+    };
+
+    const state = {
+      scale: "official",
+      attnMode: "full",
+      theme: "light"
+    };
+
+    function c() { return SCALES[state.scale]; }
+
+    function svgMarkers(p) {
+      return `
+      <defs>
+        <marker id="arrow-${p}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--wire)" />
+        </marker>
+        <marker id="arrow-resid-${p}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--resid-stroke)" />
+        </marker>
+        <marker id="arrow-norm-${p}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--norm-stroke)" />
+        </marker>
+      </defs>`;
+    }
+
+    function renderPanel1() {
+      const s = c();
+      document.getElementById("p1Tag").textContent =
+        `vocab = ${s.vocab} · ctx = ${s.ctx} · ${s.nLayers}L (${s.nConv}C / ${s.nSwa}S / ${s.nFull}F)`;
+
+      document.getElementById("panel1Svg").innerHTML = `
+        <svg viewBox="-52 0 584 790" xmlns="http://www.w3.org/2000/svg">
+          ${svgMarkers("p1")}
+
+          <!-- Input Token IDs -->
+          <rect x="66" y="12" width="400" height="52" rx="10" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.7"/>
+          <text x="266" y="34" class="box-title" fill="var(--io-text)">Input Token IDs</text>
+          <text x="266" y="52" class="box-sub" fill="var(--io-text)">BPE token IDs · integers in [0, ${s.vocab} − 1]</text>
+
+          <!-- Shape pill -->
+          <line x1="266" y1="64" x2="266" y2="112" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p1)"/>
+          <rect x="196" y="75" width="140" height="23" rx="11.5" fill="var(--shape-bg)"/>
+          <text x="266" y="90" class="shape-text">(batch, seq_len)</text>
+
+          <!-- Token Embedding ONLY (no learned PosEmb!) -->
+          <rect x="46" y="114" width="440" height="66" rx="10" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.7"/>
+          <text x="266" y="137" class="box-title" fill="var(--io-text)">Token Embedding (embed_tokens)</text>
+          <text x="266" y="155" class="box-sub" fill="var(--io-text)">Embedding(${s.vocab}, ${s.d})</text>
+          <text x="266" y="171" class="box-sub" fill="var(--conv-stroke)">No Learned Positional Emb · Position via Conv1D + RoPE</text>
+
+          <!-- Shape pill -->
+          <line x1="266" y1="180" x2="266" y2="232" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p1)"/>
+          <rect x="150" y="193" width="232" height="23" rx="11.5" fill="var(--shape-bg)"/>
+          <text x="266" y="208" class="shape-text">(batch, seq_len, ${s.d})</text>
+
+          <!-- Tri-Hybrid Decoder Stack (× num_layers) -->
+          <rect x="30" y="234" width="472" height="248" rx="13" fill="var(--surface-alt)" stroke="var(--conv-stroke)" stroke-width="2" stroke-dasharray="7 4"/>
+          <rect x="352" y="222" width="134" height="24" rx="12" fill="var(--conv-stroke)"/>
+          <text x="419" y="238" class="shape-text" style="fill:#ffffff">× ${s.nLayers} layers</text>
+
+          <text x="54" y="256" class="wire-label" style="font-weight:700;fill:var(--text)">Tri-Hybrid Stack (1 of 3 sequence mixers per layer → Panel 2):</text>
+
+          <!-- Mixer A: Short-Conv -->
+          <rect x="50" y="268" width="432" height="46" rx="9" fill="var(--conv-fill)" stroke="var(--conv-stroke)" stroke-width="1.6"/>
+          <text x="266" y="288" class="box-title" fill="var(--conv-text)">${s.nConv}× Gated Short-Conv (k = 7) + Sandwich Norm</text>
+          <text x="266" y="305" class="box-sub" fill="var(--conv-text)">O(1) 6-token conv state · zoom in → Panel 3</text>
+
+          <!-- Mixer B: Sliding Window GQA -->
+          <rect x="50" y="324" width="432" height="46" rx="9" fill="var(--swa-fill)" stroke="var(--swa-stroke)" stroke-width="1.6"/>
+          <text x="266" y="344" class="box-title" fill="var(--swa-text)">${s.nSwa}× Sliding-Window GQA (w = 256) + Full RoPE</text>
+          <text x="266" y="361" class="box-sub" fill="var(--swa-text)">fixed 256-tok KV ring · zoom in → Panel 4</text>
+
+          <!-- Mixer C: Global GQA -->
+          <rect x="50" y="380" width="432" height="46" rx="9" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.6"/>
+          <text x="266" y="400" class="box-title" fill="var(--attn-text)">${s.nFull}× Global Full GQA + Partial RoPE (0.5)</text>
+          <text x="266" y="417" class="box-sub" fill="var(--attn-text)">full ${s.ctx} context · only 25% of layers · zoom in → Panel 4</text>
+
+          <!-- Every layer SwiGLU -->
+          <rect x="50" y="434" width="432" height="36" rx="8" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.5"/>
+          <text x="266" y="456" class="box-sub" fill="var(--ffn-text)" style="font-weight:700">+ Every Layer: Sandwich RMSNorm + SwiGLU FFN (${s.d}→${s.dff}) → Panel 5</text>
+
+          <!-- Shape pill -->
+          <line x1="266" y1="482" x2="266" y2="532" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p1)"/>
+          <rect x="150" y="494" width="232" height="23" rx="11.5" fill="var(--shape-bg)"/>
+          <text x="266" y="509" class="shape-text">(batch, seq_len, ${s.d})</text>
+
+          <!-- Final RMSNorm -->
+          <rect x="66" y="534" width="400" height="52" rx="10" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+          <text x="266" y="556" class="box-title" fill="var(--norm-text)">Final RMSNorm (embedding_norm)</text>
+          <text x="266" y="574" class="box-sub" fill="var(--norm-text)">normalize residual stream · ε = 1e-5 · no bias</text>
+
+          <line x1="266" y1="586" x2="266" y2="612" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p1)"/>
+
+          <!-- LM Head -->
+          <rect x="56" y="614" width="420" height="54" rx="10" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.7"/>
+          <text x="266" y="637" class="box-title" fill="var(--io-text)">Language Modeling Head (lm_head)</text>
+          <text x="266" y="655" class="box-sub" fill="var(--io-text)">Linear(${s.d} → ${s.vocab}, bias=False)</text>
+
+          <!-- Shape pill -->
+          <line x1="266" y1="668" x2="266" y2="716" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p1)"/>
+          <rect x="144" y="679" width="244" height="23" rx="11.5" fill="var(--shape-bg)"/>
+          <text x="266" y="694" class="shape-text">(batch, seq_len, ${s.vocab})</text>
+
+          <!-- Output Logits -->
+          <rect x="46" y="718" width="440" height="58" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.7"/>
+          <text x="266" y="741" class="box-title" fill="var(--text)">Output Logits (Next-Token Scores)</text>
+          <text x="266" y="761" class="box-sub" fill="var(--muted)">Train: Cross-Entropy Loss · Inference: Softmax on last token</text>
+
+          <!-- Weight Tying Wire (same signature left-rail wire as GPT-2!) -->
+          <path d="M 44 147 L -10 147 Q -22 147 -22 159 L -22 629 Q -22 641 -10 641 L 52 641"
+                fill="none" stroke="var(--resid-stroke)" stroke-width="2" stroke-dasharray="6 4"
+                marker-start="url(#arrow-resid-p1)" marker-end="url(#arrow-resid-p1)"/>
+          <g transform="translate(-22, 396) rotate(-90)">
+            <rect x="-126" y="-13" width="252" height="26" rx="13" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="1.4"/>
+            <text x="0" y="4" class="box-sub" fill="var(--resid-text)" style="font-weight:700">WEIGHT TYING (shared matrix)</text>
+          </g>
+        </svg>
+      `;
+
+      // Exact layer_types sequence strip
+      const lbl = { conv: "C", swa: "S", full: "F" };
+      document.getElementById("patternStrip").innerHTML = `
+        <div class="pattern-head">
+          <span>EXACT LAYER ORDER (${s.name})</span>
+          <span>C=Short-Conv · S=SWA · F=Global · no adjacent attention</span>
+        </div>
+        <div class="pattern-cells">
+          ${s.layers.map((t, i) => `<span class="pcell ${t}" title="Layer ${i}: ${t}">${i}:${lbl[t]}</span>`).join("")}
+        </div>
+      `;
+    }
+
+    function renderPanel2() {
+      const s = c();
+      document.getElementById("panel2Svg").innerHTML = `
+        <svg viewBox="0 0 540 692" xmlns="http://www.w3.org/2000/svg">
+          ${svgMarkers("p2")}
+
+          <!-- Input Shape -->
+          <rect x="176" y="8" width="248" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="300" y="24" class="shape-text">in: (batch, seq_len, ${s.d})</text>
+
+          <line x1="300" y1="33" x2="300" y2="56" stroke="var(--wire)" stroke-width="1.7"/>
+          <circle cx="300" cy="56" r="3.5" fill="var(--resid-stroke)"/>
+
+          <!-- Residual Skip 1 -->
+          <path d="M 300 56 L 82 56 L 82 322 L 281 322" fill="none" stroke="var(--resid-stroke)" stroke-width="2" marker-end="url(#arrow-resid-p2)"/>
+          <text x="70" y="184" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke);font-weight:700">Residual</text>
+          <text x="70" y="199" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke)">Skip (+ h)</text>
+
+          <!-- Sub-block 1: Sandwich Norm around Sequence Mixer -->
+          <line x1="300" y1="56" x2="300" y2="76" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <rect x="130" y="78" width="340" height="44" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+          <text x="300" y="98" class="box-title" fill="var(--norm-text)">Pre-Operator RMSNorm</text>
+          <text x="300" y="114" class="box-sub" fill="var(--norm-text)">operator_norm (ε = 1e-5)</text>
+
+          <line x1="300" y1="122" x2="300" y2="142" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <!-- Sequence Mixer Choice Box -->
+          <rect x="112" y="144" width="376" height="82" rx="10" fill="var(--conv-fill)" stroke="var(--conv-stroke)" stroke-width="1.9"/>
+          <text x="300" y="167" class="box-title" fill="var(--conv-text)">Sequence Mixer (Layer-Type Dependent)</text>
+          <text x="300" y="186" class="box-sub" fill="var(--conv-text)">• Conv layers → Lfm3ShortConv (k=7)  [Panel 3]</text>
+          <text x="300" y="202" class="box-sub" fill="var(--swa-text)">• SWA layers  → Sliding GQA (w=256)  [Panel 4]</text>
+          <text x="300" y="218" class="box-sub" fill="var(--attn-text)">• Full layers → Global GQA (RoPE ½)  [Panel 4]</text>
+
+          <line x1="300" y1="226" x2="300" y2="246" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <!-- Post-Operator RMSNorm (SANDWICH!) -->
+          <rect x="130" y="248" width="340" height="44" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="2"/>
+          <text x="300" y="268" class="box-title" fill="var(--norm-text)">Post-Operator RMSNorm ★</text>
+          <text x="300" y="284" class="box-sub" fill="var(--norm-text)">post_operator_norm · bounds outliers before add</text>
+
+          <line x1="300" y1="292" x2="300" y2="304" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <!-- Add 1 -->
+          <circle cx="300" cy="322" r="15" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="2"/>
+          <text x="300" y="328" class="box-title" fill="var(--resid-text)" style="font-size:17px">+</text>
+
+          <!-- Split 2 -->
+          <line x1="300" y1="337" x2="300" y2="364" stroke="var(--wire)" stroke-width="1.7"/>
+          <text x="316" y="354" class="wire-label" style="font-weight:700;fill:var(--text)">h′</text>
+          <circle cx="300" cy="364" r="3.5" fill="var(--resid-stroke)"/>
+
+          <!-- Residual Skip 2 -->
+          <path d="M 300 364 L 82 364 L 82 622 L 281 622" fill="none" stroke="var(--resid-stroke)" stroke-width="2" marker-end="url(#arrow-resid-p2)"/>
+          <text x="70" y="488" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke);font-weight:700">Residual</text>
+          <text x="70" y="503" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke)">Skip (+ h′)</text>
+
+          <!-- Sub-block 2: Sandwich Norm around SwiGLU -->
+          <line x1="300" y1="364" x2="300" y2="384" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <rect x="130" y="386" width="340" height="44" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+          <text x="300" y="406" class="box-title" fill="var(--norm-text)">Pre-FFN RMSNorm</text>
+          <text x="300" y="422" class="box-sub" fill="var(--norm-text)">ffn_norm (ε = 1e-5)</text>
+
+          <line x1="300" y1="430" x2="300" y2="450" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <rect x="112" y="452" width="376" height="72" rx="10" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.8"/>
+          <text x="300" y="477" class="box-title" fill="var(--ffn-text)">SwiGLU Feed-Forward Network</text>
+          <text x="300" y="495" class="box-sub" fill="var(--ffn-text)">${s.d} → ${s.dff} → ${s.d} (bias = False)</text>
+          <text x="300" y="512" class="box-sub" fill="var(--ffn-text)">zoom in → Panel 5</text>
+
+          <line x1="300" y1="524" x2="300" y2="544" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <!-- Post-FFN RMSNorm (SANDWICH!) -->
+          <rect x="130" y="546" width="340" height="44" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="2"/>
+          <text x="300" y="566" class="box-title" fill="var(--norm-text)">Post-FFN RMSNorm ★</text>
+          <text x="300" y="582" class="box-sub" fill="var(--norm-text)">post_ffn_norm · keeps residual variance steady</text>
+
+          <line x1="300" y1="590" x2="300" y2="604" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+
+          <!-- Add 2 -->
+          <circle cx="300" cy="622" r="15" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="2"/>
+          <text x="300" y="628" class="box-title" fill="var(--resid-text)" style="font-size:17px">+</text>
+
+          <!-- Output Shape -->
+          <line x1="300" y1="637" x2="300" y2="656" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p2)"/>
+          <rect x="172" y="658" width="256" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="300" y="674" class="shape-text">out: (batch, seq_len, ${s.d})</text>
+        </svg>
+      `;
+    }
+
+    function renderPanel3() {
+      const s = c();
+      document.getElementById("p3Tag").textContent =
+        `${s.nConv} / ${s.nLayers} layers · kernel_size = 7 · O(1) cache`;
+
+      document.getElementById("panel3Svg").innerHTML = `
+        <svg viewBox="0 0 540 730" xmlns="http://www.w3.org/2000/svg">
+          ${svgMarkers("p3")}
+
+          <!-- Input -->
+          <rect x="146" y="8" width="248" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="270" y="24" class="shape-text">u: (batch, seq_len, ${s.d})</text>
+          <line x1="270" y1="33" x2="270" y2="56" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+
+          <!-- in_proj -->
+          <rect x="26" y="58" width="488" height="58" rx="10" fill="var(--conv-fill)" stroke="var(--conv-stroke)" stroke-width="1.8"/>
+          <text x="270" y="81" class="box-title" fill="var(--conv-text)">Input Projection (in_proj)</text>
+          <text x="270" y="101" class="box-sub" fill="var(--conv-text)">Linear(${s.d} → 3 × ${s.d} = ${s.d3})</text>
+
+          <!-- Shape pill -->
+          <line x1="270" y1="116" x2="270" y2="156" stroke="var(--wire)" stroke-width="1.7"/>
+          <rect x="148" y="124" width="244" height="22" rx="11" fill="var(--shape-bg)"/>
+          <text x="270" y="139" class="shape-text">(batch, seq_len, ${s.d3})</text>
+
+          <!-- 3-way split into B, x, C -->
+          <line x1="94" y1="156" x2="450" y2="156" stroke="var(--wire)" stroke-width="1.7"/>
+          <line x1="94"  y1="156" x2="94"  y2="176" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+          <line x1="258" y1="156" x2="258" y2="176" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+          <line x1="450" y1="156" x2="450" y2="176" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+
+          <rect x="26" y="178" width="136" height="52" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.6"/>
+          <text x="94" y="200" class="box-title" fill="var(--norm-text)">B (In-Gate)</text>
+          <text x="94" y="218" class="box-sub" fill="var(--norm-text)">selects input</text>
+
+          <rect x="190" y="178" width="136" height="52" rx="9" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.6"/>
+          <text x="258" y="200" class="box-title" fill="var(--io-text)">x (Signal)</text>
+          <text x="258" y="218" class="box-sub" fill="var(--io-text)">token features</text>
+
+          <rect x="382" y="178" width="136" height="52" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.6"/>
+          <text x="450" y="200" class="box-title" fill="var(--norm-text)">C (Out-Gate)</text>
+          <text x="450" y="218" class="box-sub" fill="var(--norm-text)">filters output</text>
+
+          <!-- B and x merge to Pre-Conv Gating at center x = 176 -->
+          <path d="M 94 230 L 94 274 L 158 274" fill="none" stroke="var(--norm-stroke)" stroke-width="1.7" marker-end="url(#arrow-norm-p3)"/>
+          <path d="M 258 230 L 258 274 L 194 274" fill="none" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+
+          <circle cx="176" cy="274" r="16" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+          <text x="176" y="280" class="box-title" fill="var(--norm-text)" style="font-size:16px">⊙</text>
+          <text x="272" y="278" class="wire-label" style="fill:var(--norm-text)">Pre-Gate: B ⊙ x</text>
+
+          <!-- C travels down right side -->
+          <path d="M 450 230 L 450 518 L 288 518" fill="none" stroke="var(--norm-stroke)" stroke-width="1.8" marker-end="url(#arrow-norm-p3)"/>
+          <rect x="380" y="358" width="140" height="46" rx="10" fill="var(--shape-bg)"/>
+          <text x="450" y="377" class="shape-text">Out-Gate C:</text>
+          <text x="450" y="394" class="shape-text">(B, T, ${s.d})</text>
+
+          <!-- Into Causal Depthwise Conv1D (centered at x = 176) -->
+          <line x1="176" y1="290" x2="176" y2="322" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+
+          <rect x="20" y="324" width="326" height="132" rx="10" fill="var(--conv-fill)" stroke="var(--conv-stroke)" stroke-width="1.9"/>
+          <text x="183" y="349" class="box-title" fill="var(--conv-text)">Causal Depthwise Conv1D (k = 7)</text>
+          <text x="183" y="368" class="box-sub" fill="var(--conv-text)">groups = ${s.d} · left-pad = 6 (strictly causal)</text>
+          <text x="183" y="384" class="box-sub" fill="var(--muted)">each channel mixes its own last 7 tokens</text>
+
+          <!-- 7-tap causal kernel mini visual -->
+          ${[0,1,2,3,4,5,6].map(k => {
+            const x = 42 + k * 41;
+            const cur = k === 6;
+            return `
+              <rect x="${x}" y="398" width="35" height="24" rx="4" fill="${cur ? "var(--conv-stroke)" : "var(--surface)"}" stroke="var(--conv-stroke)" stroke-width="1.2"/>
+              <text x="${x + 17.5}" y="414" text-anchor="middle" class="box-sub" style="font-size:9.5px;fill:${cur ? "#ffffff" : "var(--conv-text)"}">${cur ? "t" : "t−" + (6 - k)}</text>
+            `;
+          }).join("")}
+          <text x="183" y="443" class="box-sub" fill="var(--conv-text)" style="font-size:9.6px">Inference cache: conv_L_cache stores only 6 prior vectors</text>
+
+          <!-- Conv out into Post-Conv Gating -->
+          <line x1="183" y1="456" x2="183" y2="518" stroke="var(--wire)" stroke-width="1.7"/>
+          <line x1="183" y1="518" x2="252" y2="518" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+
+          <circle cx="270" cy="518" r="16" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+          <text x="270" y="524" class="box-title" fill="var(--norm-text)" style="font-size:16px">⊙</text>
+          <text x="172" y="505" class="wire-label" text-anchor="end" style="fill:var(--norm-text)">Post-Gate: C ⊙ z</text>
+
+          <!-- Shape pill -->
+          <line x1="270" y1="534" x2="270" y2="584" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+          <rect x="148" y="546" width="244" height="23" rx="11.5" fill="var(--shape-bg)"/>
+          <text x="270" y="561" class="shape-text">(batch, seq_len, ${s.d})</text>
+
+          <!-- out_proj -->
+          <rect x="26" y="586" width="488" height="58" rx="10" fill="var(--conv-fill)" stroke="var(--conv-stroke)" stroke-width="1.8"/>
+          <text x="270" y="610" class="box-title" fill="var(--conv-text)">Output Linear Projection (out_proj)</text>
+          <text x="270" y="630" class="box-sub" fill="var(--conv-text)">Linear(${s.d} → ${s.d}) · mixes across all ${s.d} channels</text>
+
+          <!-- Output shape -->
+          <line x1="270" y1="644" x2="270" y2="684" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p3)"/>
+          <rect x="142" y="686" width="256" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="270" y="702" class="shape-text">out: (batch, seq_len, ${s.d})</text>
+        </svg>
+      `;
+    }
+
+    function renderPanel4() {
+      const s = c();
+      const isFull = state.attnMode === "full";
+      const fill = isFull ? "var(--attn-fill)" : "var(--swa-fill)";
+      const stroke = isFull ? "var(--attn-stroke)" : "var(--swa-stroke)";
+      const text = isFull ? "var(--attn-text)" : "var(--swa-text)";
+      const allowFill = isFull ? "var(--mask-allow)" : "var(--mask-swa)";
+      const allowText = isFull ? "var(--mask-allow-text)" : "var(--mask-swa-text)";
+
+      // Mini 5x5 mask grid (full causal vs banded sliding window)
+      let maskCells = "";
+      for (let r = 0; r < 5; r++) {
+        for (let col = 0; col < 5; col++) {
+          const allowed = isFull ? (col <= r) : (col <= r && (r - col) <= 2);
+          const x = col * 14, y = r * 14;
+          maskCells += `
+            <rect x="${x}" y="${y}" width="14" height="14" fill="${allowed ? allowFill : "var(--mask-block)"}" stroke="var(--border)" stroke-width="0.8"/>
+            <text x="${x + 7}" y="${y + 10.5}" text-anchor="middle" style="font-size:8.5px;fill:${allowed ? allowText : "var(--mask-block-text)"}">${allowed ? "✓" : "−∞"}</text>
+          `;
+        }
+      }
+
+      document.getElementById("panel4Svg").innerHTML = `
+        <svg viewBox="0 0 644 920" xmlns="http://www.w3.org/2000/svg">
+          ${svgMarkers("p4")}
+
+          <!-- Input -->
+          <rect x="190" y="8" width="252" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="316" y="24" class="shape-text">u: (batch, seq_len, ${s.d})</text>
+
+          <line x1="316" y1="33" x2="316" y2="54" stroke="var(--wire)" stroke-width="1.7"/>
+          <!-- Split into Q, K, V, and Gate rail -->
+          <line x1="94" y1="54" x2="572" y2="54" stroke="var(--wire)" stroke-width="1.7"/>
+          <line x1="94"  y1="54" x2="94"  y2="74" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <line x1="242" y1="54" x2="242" y2="74" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <line x1="416" y1="54" x2="416" y2="74" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <line x1="572" y1="54" x2="572" y2="74" stroke="var(--norm-stroke)" stroke-width="1.8" marker-end="url(#arrow-norm-p4)"/>
+
+          <!-- Q, K, V, Gate Boxes -->
+          <rect x="24" y="76" width="140" height="54" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+          <text x="94" y="98" class="box-title" fill="${text}">q_proj</text>
+          <text x="94" y="116" class="box-sub" fill="${text}">${s.hq}Q × d_k=${s.dk}</text>
+
+          <rect x="172" y="76" width="140" height="54" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+          <text x="242" y="98" class="box-title" fill="${text}">k_proj</text>
+          <text x="242" y="116" class="box-sub" fill="${text}">${s.hkv}KV × d_k=${s.dk}</text>
+
+          <rect x="346" y="76" width="140" height="54" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+          <text x="416" y="98" class="box-title" fill="${text}">v_proj</text>
+          <text x="416" y="116" class="box-sub" fill="${text}">${s.hkv}KV × d_k=${s.dk}</text>
+
+          <!-- Parallel Head-Wise Gate Branch on right rail -->
+          <rect x="506" y="76" width="132" height="54" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+          <text x="572" y="98" class="box-title" fill="var(--norm-text)" style="font-size:12.5px">gate_proj ★</text>
+          <text x="572" y="116" class="box-sub" fill="var(--norm-text)">${s.d} → ${s.hq} heads</text>
+
+          <line x1="572" y1="130" x2="572" y2="160" stroke="var(--norm-stroke)" stroke-width="1.7" marker-end="url(#arrow-norm-p4)"/>
+          <rect x="514" y="162" width="116" height="44" rx="8" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+          <text x="572" y="182" class="box-title" fill="var(--norm-text)" style="font-size:12px">Sigmoid σ(·)</text>
+          <text x="572" y="198" class="box-sub" fill="var(--norm-text)">g ∈ (0, 1)</text>
+
+          <!-- Gate rail travels all the way down to Head-Wise Gate Multiply -->
+          <path d="M 572 206 L 572 688 L 412 688" fill="none" stroke="var(--norm-stroke)" stroke-width="1.9" marker-end="url(#arrow-norm-p4)"/>
+          <rect x="510" y="426" width="124" height="56" rx="10" fill="var(--shape-bg)"/>
+          <text x="572" y="444" class="shape-text">Per-Head Gate:</text>
+          <text x="572" y="459" class="shape-text">(B, ${s.hq}, T, 1)</text>
+          <text x="572" y="474" class="shape-text" style="fill:var(--norm-stroke)">zeros sinks</text>
+
+          <!-- QK-RMSNorm (only on Q and K) -->
+          <line x1="94"  y1="130" x2="94"  y2="158" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <line x1="242" y1="130" x2="242" y2="158" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+
+          <rect x="24" y="160" width="140" height="46" rx="8" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.6"/>
+          <text x="94" y="180" class="box-title" fill="var(--norm-text)" style="font-size:12.5px">Q-RMSNorm</text>
+          <text x="94" y="196" class="box-sub" fill="var(--norm-text)">over d_k=${s.dk}</text>
+
+          <rect x="172" y="160" width="140" height="46" rx="8" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.6"/>
+          <text x="242" y="180" class="box-title" fill="var(--norm-text)" style="font-size:12.5px">K-RMSNorm</text>
+          <text x="242" y="196" class="box-sub" fill="var(--norm-text)">over d_k=${s.dk}</text>
+
+          <!-- Differentiated / Partial RoPE -->
+          <line x1="94"  y1="206" x2="94"  y2="230" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <line x1="242" y1="206" x2="242" y2="230" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+
+          <rect x="24" y="232" width="288" height="78" rx="9" fill="var(--surface-alt)" stroke="${stroke}" stroke-width="1.7"/>
+          <text x="168" y="253" class="box-title" fill="${text}" style="font-size:13px">${isFull ? "Partial RoPE (factor = 0.5) · fp32" : "Full RoPE (factor = 1.0) · fp32"}</text>
+          <text x="168" y="269" class="box-sub" fill="var(--muted)">${isFull ? "θ = 1,000,000 · stabilizes 256K context" : "θ = 10,000 · sharp local 256-tok pos"}</text>
+          ${isFull ? `
+            <rect x="44" y="278" width="122" height="22" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>
+            <text x="105" y="293" class="box-sub" fill="${text}" style="font-size:9.5px">RoPE (0..${s.dkHalf - 1})</text>
+            <rect x="170" y="278" width="122" height="22" rx="4" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.1" stroke-dasharray="3 2"/>
+            <text x="231" y="293" class="box-sub" fill="var(--io-text)" style="font-size:9.5px">NoPE (${s.dkHalf}..${s.dk - 1})</text>
+          ` : `
+            <rect x="44" y="278" width="248" height="22" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>
+            <text x="168" y="293" class="box-sub" fill="${text}" style="font-size:9.5px">100% Rotary Channels (0..${s.dk - 1})</text>
+          `}
+
+          <!-- V travels down middle-right wire to Weighted Sum -->
+          <path d="M 416 130 L 416 620 L 366 620" fill="none" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="354" y="346" width="124" height="54" rx="10" fill="var(--shape-bg)"/>
+          <text x="416" y="364" class="shape-text">GQA Value:</text>
+          <text x="416" y="379" class="shape-text">(B, ${s.hkv}→${s.hq},</text>
+          <text x="416" y="393" class="shape-text">T, ${s.dk})</text>
+
+          <!-- Scaled Dot-Product Scores (GQA 4:1) — straight vertical spine at x = 184 -->
+          <line x1="184" y1="310" x2="184" y2="338" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="24" y="340" width="320" height="54" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+          <text x="184" y="362" class="box-title" fill="${text}">GQA Scaled Dot-Product Scores</text>
+          <text x="184" y="381" class="box-sub" fill="${text}">(Q · repeat_kv(K)ᵀ) / √${s.dk}  (4:1 GQA)</text>
+
+          <!-- Scores shape badge -->
+          <line x1="184" y1="394" x2="184" y2="434" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="66" y="402" width="236" height="22" rx="11" fill="var(--shape-bg)"/>
+          <text x="184" y="417" class="shape-text">(batch, ${s.hq}, seq_len, seq_len)</text>
+
+          <!-- Causal / Sliding-Window Mask + Mini 5x5 Matrix -->
+          <rect x="24" y="436" width="340" height="86" rx="10" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="1.8"/>
+          <text x="148" y="463" class="box-title" fill="var(--resid-text)">${isFull ? "Full Causal Mask" : "Sliding-Window Mask"}</text>
+          <text x="148" y="482" class="box-sub" fill="var(--resid-text)">${isFull ? "block future (j > i) → −∞" : "attend 0 ≤ i − j < 256"}</text>
+          <text x="148" y="500" class="box-sub" fill="var(--resid-text)">${isFull ? "full " + s.ctx + " context" : "block outside window → −∞"}</text>
+
+          <g transform="translate(282, 444)">
+            ${maskCells}
+          </g>
+
+          <!-- Softmax -->
+          <line x1="184" y1="522" x2="184" y2="540" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="24" y="542" width="340" height="36" rx="9" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.5"/>
+          <text x="194" y="564" class="box-title" fill="var(--io-text)" style="font-size:12.5px">Softmax (weights sum to 1 · no dropout)</text>
+
+          <!-- Weighted Sum of Values -->
+          <line x1="184" y1="578" x2="184" y2="594" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="24" y="596" width="340" height="48" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+          <text x="194" y="617" class="box-title" fill="${text}">Weighted Sum of Values</text>
+          <text x="194" y="635" class="box-sub" fill="${text}">A = attn_weights · V  → (B, ${s.hq}, T, ${s.dk})</text>
+
+          <!-- Head-Wise Sigmoid Output Gate Multiply -->
+          <line x1="184" y1="644" x2="184" y2="664" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="24" y="666" width="384" height="46" rx="10" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="2"/>
+          <text x="216" y="686" class="box-title" fill="var(--norm-text)">Head-Wise Sigmoid Output Gate ★</text>
+          <text x="216" y="703" class="box-sub" fill="var(--norm-text)">A_gated = A ⊙ σ(gate_proj(u))  [1 scalar / head / tok]</text>
+
+          <!-- Merge Heads -->
+          <line x1="216" y1="712" x2="216" y2="736" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="24" y="738" width="548" height="48" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.6"/>
+          <text x="298" y="759" class="box-title" fill="var(--text)">Merge Attention Heads</text>
+          <text x="298" y="777" class="box-sub" fill="var(--muted)">transpose &amp; reshape → (batch, seq_len, ${s.d})</text>
+
+          <!-- o_proj -->
+          <line x1="298" y1="786" x2="298" y2="808" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="24" y="810" width="548" height="54" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+          <text x="298" y="833" class="box-title" fill="${text}">Output Linear Projection (o_proj)</text>
+          <text x="298" y="852" class="box-sub" fill="${text}">Linear(${s.d} → ${s.d}, bias = False)</text>
+
+          <!-- Output shape -->
+          <line x1="298" y1="864" x2="298" y2="884" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p4)"/>
+          <rect x="170" y="886" width="256" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="298" y="902" class="shape-text">out: (batch, seq_len, ${s.d})</text>
+        </svg>
+      `;
+    }
+
+    function renderPanel5() {
+      const s = c();
+      document.getElementById("p5Tag").textContent =
+        `all ${s.nLayers} layers · ${s.d} → ${s.dff} → ${s.d} · bias = False`;
+
+      document.getElementById("panel5Svg").innerHTML = `
+        <svg viewBox="0 0 510 472" xmlns="http://www.w3.org/2000/svg">
+          ${svgMarkers("p5")}
+
+          <!-- Input -->
+          <rect x="131" y="8" width="248" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="255" y="24" class="shape-text">u: (batch, seq_len, ${s.d})</text>
+
+          <!-- Split to Gate & Up branches -->
+          <line x1="255" y1="33" x2="255" y2="56" stroke="var(--wire)" stroke-width="1.7"/>
+          <line x1="132" y1="56" x2="378" y2="56" stroke="var(--wire)" stroke-width="1.7"/>
+          <line x1="132" y1="56" x2="132" y2="78" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p5)"/>
+          <line x1="378" y1="56" x2="378" y2="78" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p5)"/>
+
+          <!-- Gate Proj (W1) -->
+          <rect x="20" y="80" width="224" height="58" rx="10" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.7"/>
+          <text x="132" y="103" class="box-title" fill="var(--ffn-text)">Gate Linear (w1 / gate_proj)</text>
+          <text x="132" y="122" class="box-sub" fill="var(--ffn-text)">Linear(${s.d} → ${s.dff}, bias=False)</text>
+
+          <!-- Up Proj (W3) -->
+          <rect x="266" y="80" width="224" height="58" rx="10" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.7"/>
+          <text x="378" y="103" class="box-title" fill="var(--ffn-text)">Up Linear (w3 / up_proj)</text>
+          <text x="378" y="122" class="box-sub" fill="var(--ffn-text)">Linear(${s.d} → ${s.dff}, bias=False)</text>
+
+          <!-- SiLU on left branch -->
+          <line x1="132" y1="138" x2="132" y2="162" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p5)"/>
+          <rect x="42" y="164" width="180" height="46" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.6"/>
+          <text x="132" y="185" class="box-title" fill="var(--norm-text)">SiLU Activation</text>
+          <text x="132" y="201" class="box-sub" fill="var(--norm-text)">x · sigmoid(x)</text>
+
+          <!-- Merge into Elementwise Multiply -->
+          <path d="M 132 210 L 132 254 L 236 254" fill="none" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p5)"/>
+          <path d="M 378 138 L 378 254 L 274 254" fill="none" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p5)"/>
+
+          <circle cx="255" cy="254" r="16" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.8"/>
+          <text x="255" y="260" class="box-title" fill="var(--norm-text)" style="font-size:16px">⊙</text>
+
+          <!-- Expanded shape pill -->
+          <line x1="255" y1="270" x2="255" y2="322" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p5)"/>
+          <rect x="136" y="284" width="238" height="23" rx="11.5" fill="var(--shape-bg)"/>
+          <text x="255" y="299" class="shape-text">(batch, seq_len, ${s.dff})</text>
+
+          <!-- Down Projection (W2) -->
+          <rect x="20" y="324" width="470" height="62" rx="10" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.8"/>
+          <text x="255" y="349" class="box-title" fill="var(--ffn-text)">Down Linear Projection (w2 / down_proj)</text>
+          <text x="255" y="369" class="box-sub" fill="var(--ffn-text)">Linear(${s.dff} → ${s.d}, bias = False)</text>
+
+          <!-- Output shape -->
+          <line x1="255" y1="386" x2="255" y2="424" stroke="var(--wire)" stroke-width="1.7" marker-end="url(#arrow-p5)"/>
+          <rect x="127" y="426" width="256" height="25" rx="12.5" fill="var(--shape-bg)"/>
+          <text x="255" y="442" class="shape-text">out: (batch, seq_len, ${s.d})</text>
+        </svg>
+      `;
+    }
+
+    function renderAll() {
+      renderPanel1();
+      renderPanel2();
+      renderPanel3();
+      renderPanel4();
+      renderPanel5();
+    }
+
+    document.getElementById("scaleToggle").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.scale = btn.dataset.scale;
+        document.querySelectorAll("#scaleToggle button").forEach(b => b.classList.toggle("active", b === btn));
+        renderAll();
+      });
+    });
+
+    document.getElementById("attnModeToggle").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.attnMode = btn.dataset.amode;
+        document.querySelectorAll("#attnModeToggle button").forEach(b => b.classList.toggle("active", b === btn));
+        renderPanel4();
+      });
+    });
+
+    const themeBtn = document.getElementById("themeBtn");
+    themeBtn.addEventListener("click", () => {
+      state.theme = state.theme === "light" ? "dark" : "light";
+      document.body.classList.toggle("dark", state.theme === "dark");
+      themeBtn.textContent = state.theme === "light" ? "Dark Mode" : "Paper Mode";
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

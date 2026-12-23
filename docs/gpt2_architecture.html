@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Original GPT-2 Architecture Blueprint (Radford et al., 2019)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500;600;700&family=Google+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <style>
+    /* Anthropic Warm Editorial Paper (Default) */
+    :root {
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-alt: #F4F1E8;
+      --border: #E5E0D5;
+      --border-strong: #C9C2B4;
+      --text: #191918;
+      --muted: #6C6860;
+      --wire: #6F6A60;
+      --rule: #252421;
+      --highlight-bg: #FBF0EB;
+
+      --io-fill: #F3F0E8;
+      --io-stroke: #756F64;
+      --io-text: #2F2D28;
+
+      --norm-fill: #FCF5E7;
+      --norm-stroke: #B57C2E;
+      --norm-text: #7A4E12;
+
+      --attn-fill: #EBF4EF;
+      --attn-stroke: #487A60;
+      --attn-text: #254F3A;
+
+      --ffn-fill: #F4EFFA;
+      --ffn-stroke: #765B9A;
+      --ffn-text: #4B356B;
+
+      --resid-fill: #FAF0F0;
+      --resid-stroke: #B24C4C;
+      --resid-text: #7F2C2C;
+
+      --drop-fill: #F5F2EA;
+      --drop-stroke: #969084;
+      --drop-text: #4F4B43;
+
+      --shape-bg: #262522;
+      --shape-text: #F6F3EB;
+
+      --mask-allow: #DCEEE4;
+      --mask-block: #F8E5E5;
+      --mask-allow-text: #23533B;
+      --mask-block-text: #9E3333;
+    }
+
+    /* Anthropic Warm Obsidian Dark Mode */
+    body.dark {
+      --bg: #141413;
+      --surface: #1A1917;
+      --surface-alt: #22211E;
+      --border: #2F2D29;
+      --border-strong: #4A463F;
+      --text: #F2EFE7;
+      --muted: #9A9488;
+      --wire: #958F83;
+      --rule: #D7D2C6;
+      --highlight-bg: #2B1D17;
+
+      --io-fill: #242320;
+      --io-stroke: #928C80;
+      --io-text: #E5E1D8;
+
+      --norm-fill: #2B2315;
+      --norm-stroke: #D8A24E;
+      --norm-text: #F1D0A1;
+
+      --attn-fill: #17271F;
+      --attn-stroke: #6FB08E;
+      --attn-text: #B2DFC7;
+
+      --ffn-fill: #231D2D;
+      --ffn-stroke: #A78CCB;
+      --ffn-text: #D9C9EE;
+
+      --resid-fill: #2D1A1A;
+      --resid-stroke: #DC7878;
+      --resid-text: #F5BABA;
+
+      --drop-fill: #22211E;
+      --drop-stroke: #8A8478;
+      --drop-text: #CFCAC0;
+
+      --shape-bg: #2E2C27;
+      --shape-text: #EFECE3;
+
+      --mask-allow: #1B3629;
+      --mask-block: #3B1E1E;
+      --mask-allow-text: #9AD7B6;
+      --mask-block-text: #F2A4A4;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px 22px 32px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .page {
+      max-width: 1740px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-block h1 {
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 1.62rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .title-block p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .pill.io { background: var(--io-fill); border-color: var(--io-stroke); color: var(--io-text); }
+    .pill.norm { background: var(--norm-fill); border-color: var(--norm-stroke); color: var(--norm-text); }
+    .pill.attn { background: var(--attn-fill); border-color: var(--attn-stroke); color: var(--attn-text); }
+    .pill.ffn { background: var(--ffn-fill); border-color: var(--ffn-stroke); color: var(--ffn-text); }
+    .pill.resid { background: var(--resid-fill); border-color: var(--resid-stroke); color: var(--resid-text); }
+
+    button.theme-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.theme-btn:hover { border-color: var(--border-strong); }
+
+    /* Main 4-Panel Grid */
+    .blueprint-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.98fr 1.18fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .center-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-header h2 {
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 1.08rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 23px;
+      height: 23px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      font-family: "Google Sans Code", monospace;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .panel-tag {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .svg-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .box-title {
+      font-family: "Google Sans", -apple-system, sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+    .box-sub {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+      text-anchor: middle;
+    }
+    .shape-text {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      fill: var(--shape-text);
+      text-anchor: middle;
+    }
+    .wire-label {
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 10.5px;
+      fill: var(--muted);
+    }
+
+    .math-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--norm-stroke);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 0.76rem;
+      line-height: 1.72;
+      color: var(--text);
+    }
+    .math-box strong {
+      font-family: "Google Sans", -apple-system, sans-serif;
+      color: var(--text);
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.8rem;
+    }
+
+    /* Compact Bottom Reference Row */
+    .ref-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      font-family: "Google Sans Code", ui-monospace, monospace;
+    }
+
+    thead tr {
+      border-top: 1.5px solid var(--rule);
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      font-family: "Google Sans", -apple-system, sans-serif;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: var(--surface-alt);
+    }
+
+    tbody tr:last-child { border-bottom: 1.5px solid var(--rule); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    tr.highlight td {
+      background: var(--highlight-bg);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .spec-table td:first-child {
+      font-family: "Google Sans", -apple-system, sans-serif;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      width: 36%;
+    }
+    .spec-table td:last-child {
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+    .spec-table code {
+      color: var(--text);
+      background: var(--surface-alt);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.74rem;
+    }
+    .star { color: var(--resid-stroke); font-weight: 700; }
+
+    @media (max-width: 1360px) {
+      .blueprint-grid, .ref-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <!-- HEADER -->
+    <header>
+      <div class="title-block">
+        <h1>Original GPT-2 Architecture</h1>
+        <p>Radford et al. (2019) · Pre-Layer Normalization Decoder-Only Transformer</p>
+      </div>
+      <div class="controls">
+        <div class="legend">
+          <span class="pill io"><span class="pill-dot" style="background:var(--io-stroke)"></span>Embeddings &amp; Output Head</span>
+          <span class="pill norm"><span class="pill-dot" style="background:var(--norm-stroke)"></span>Layer Normalization</span>
+          <span class="pill attn"><span class="pill-dot" style="background:var(--attn-stroke)"></span>Causal Multi-Head Attention</span>
+          <span class="pill ffn"><span class="pill-dot" style="background:var(--ffn-stroke)"></span>Feed-Forward Network</span>
+          <span class="pill resid"><span class="pill-dot" style="background:var(--resid-stroke)"></span>Residual &amp; Weight Tying</span>
+        </div>
+        <button class="theme-btn" id="themeBtn" onclick="document.body.classList.toggle('dark'); this.textContent = document.body.classList.contains('dark') ? 'Paper Mode' : 'Dark Mode';">Dark Mode</button>
+      </div>
+    </header>
+
+    <!-- MAIN 4-PANEL BLUEPRINT -->
+    <div class="blueprint-grid">
+
+      <!-- PANEL 1: FULL END-TO-END MODEL -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2><span class="step-badge">1</span> End-to-End GPT-2 Architecture</h2>
+          <span class="panel-tag">vocab_size = 50,257 · context_length = 1,024</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="-52 0 584 850" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--wire)" />
+              </marker>
+              <marker id="arrow-resid" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--resid-stroke)" />
+              </marker>
+            </defs>
+
+            <!-- Input Token IDs (center x = 266) -->
+            <rect x="66" y="14" width="400" height="54" rx="10" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.8"/>
+            <text x="266" y="36" class="box-title" fill="var(--io-text)">Input Token IDs</text>
+            <text x="266" y="55" class="box-sub" fill="var(--io-text)">Byte-Level BPE · integers in [0, vocab_size − 1]</text>
+
+            <!-- Shape badge (batch, seq_len) -->
+            <line x1="266" y1="68" x2="266" y2="114" stroke="var(--wire)" stroke-width="1.8"/>
+            <rect x="196" y="79" width="140" height="24" rx="12" fill="var(--shape-bg)"/>
+            <text x="266" y="95" class="shape-text">(batch, seq_len)</text>
+
+            <!-- Split to Token Emb & Pos Emb -->
+            <line x1="266" y1="114" x2="128" y2="114" stroke="var(--wire)" stroke-width="1.8"/>
+            <line x1="128" y1="114" x2="128" y2="134" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <line x1="266" y1="114" x2="386" y2="114" stroke="var(--wire)" stroke-width="1.8"/>
+            <line x1="386" y1="114" x2="386" y2="134" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- Token Embedding -->
+            <rect x="16" y="136" width="224" height="72" rx="10" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.8"/>
+            <text x="128" y="160" class="box-title" fill="var(--io-text)">Token Embedding</text>
+            <text x="128" y="179" class="box-sub" fill="var(--io-text)">Embedding(vocab_size,</text>
+            <text x="128" y="195" class="box-sub" fill="var(--io-text)">embed_dim)</text>
+
+            <!-- Learned Positional Embedding -->
+            <rect x="256" y="136" width="260" height="72" rx="10" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.8"/>
+            <text x="386" y="160" class="box-title" fill="var(--io-text)">Learned Positional Embedding</text>
+            <text x="386" y="179" class="box-sub" fill="var(--io-text)">Embedding(context_length, embed_dim)</text>
+            <text x="386" y="195" class="box-sub" fill="var(--io-text)">positions 0 .. seq_len − 1</text>
+
+            <!-- Merge to Add -->
+            <line x1="128" y1="208" x2="128" y2="246" stroke="var(--wire)" stroke-width="1.8"/>
+            <line x1="128" y1="246" x2="247" y2="246" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <line x1="386" y1="208" x2="386" y2="246" stroke="var(--wire)" stroke-width="1.8"/>
+            <line x1="386" y1="246" x2="285" y2="246" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <circle cx="266" cy="246" r="16" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="2"/>
+            <text x="266" y="252" class="box-title" fill="var(--resid-text)" style="font-size:18px">+</text>
+
+            <!-- Embedding Dropout -->
+            <line x1="266" y1="262" x2="266" y2="288" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <rect x="116" y="290" width="300" height="48" rx="10" fill="var(--drop-fill)" stroke="var(--drop-stroke)" stroke-width="1.5"/>
+            <text x="266" y="311" class="box-title" fill="var(--drop-text)">Embedding Dropout</text>
+            <text x="266" y="328" class="box-sub" fill="var(--drop-text)">drop rate = 10% (training only)</text>
+
+            <!-- Shape badge -->
+            <line x1="266" y1="338" x2="266" y2="386" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <rect x="156" y="349" width="220" height="24" rx="12" fill="var(--shape-bg)"/>
+            <text x="266" y="365" class="shape-text">(batch, seq_len, embed_dim)</text>
+
+            <!-- Transformer Block Stack -->
+            <rect x="34" y="388" width="464" height="154" rx="13" fill="var(--surface-alt)" stroke="var(--attn-stroke)" stroke-width="2" stroke-dasharray="7 4"/>
+            <rect x="364" y="376" width="118" height="24" rx="12" fill="var(--attn-stroke)"/>
+            <text x="423" y="392" class="shape-text" style="fill:#ffffff">× num_layers</text>
+
+            <rect x="54" y="412" width="424" height="52" rx="9" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.6"/>
+            <text x="266" y="434" class="box-title" fill="var(--attn-text)">Layer Normalization + Causal Multi-Head Attention</text>
+            <text x="266" y="452" class="box-sub" fill="var(--attn-text)">+ Residual Connection  (see Panel 2 &amp; Panel 3)</text>
+
+            <rect x="54" y="476" width="424" height="52" rx="9" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.6"/>
+            <text x="266" y="498" class="box-title" fill="var(--ffn-text)">Layer Normalization + Feed-Forward Network</text>
+            <text x="266" y="516" class="box-sub" fill="var(--ffn-text)">+ Residual Connection  (see Panel 2 &amp; Panel 4)</text>
+
+            <!-- Shape badge -->
+            <line x1="266" y1="542" x2="266" y2="590" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <rect x="156" y="553" width="220" height="24" rx="12" fill="var(--shape-bg)"/>
+            <text x="266" y="569" class="shape-text">(batch, seq_len, embed_dim)</text>
+
+            <!-- Final Layer Normalization -->
+            <rect x="66" y="592" width="400" height="54" rx="10" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.8"/>
+            <text x="266" y="615" class="box-title" fill="var(--norm-text)">Final Layer Normalization</text>
+            <text x="266" y="634" class="box-sub" fill="var(--norm-text)">normalize residual stream · epsilon = 1e-5</text>
+
+            <!-- Arrow to Language Modeling Head -->
+            <line x1="266" y1="646" x2="266" y2="674" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- Language Modeling Head -->
+            <rect x="56" y="676" width="420" height="56" rx="10" fill="var(--io-fill)" stroke="var(--io-stroke)" stroke-width="1.8"/>
+            <text x="266" y="699" class="box-title" fill="var(--io-text)">Language Modeling Head</text>
+            <text x="266" y="718" class="box-sub" fill="var(--io-text)">Linear(embed_dim → vocab_size, bias=False)</text>
+
+            <!-- Shape badge -->
+            <line x1="266" y1="732" x2="266" y2="778" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <rect x="152" y="743" width="228" height="24" rx="12" fill="var(--shape-bg)"/>
+            <text x="266" y="759" class="shape-text">(batch, seq_len, vocab_size)</text>
+
+            <!-- Output Logits -->
+            <rect x="46" y="780" width="440" height="60" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.8"/>
+            <text x="266" y="804" class="box-title" fill="var(--text)">Output Logits (Next-Token Scores)</text>
+            <text x="266" y="824" class="box-sub" fill="var(--muted)">Train: Cross-Entropy Loss · Inference: Softmax on last token</text>
+
+            <!-- Weight Tying Wire -->
+            <path d="M 14 172 L -10 172 Q -22 172 -22 184 L -22 692 Q -22 704 -10 704 L 52 704"
+                  fill="none" stroke="var(--resid-stroke)" stroke-width="2" stroke-dasharray="6 4"
+                  marker-start="url(#arrow-resid)" marker-end="url(#arrow-resid)"/>
+            <g transform="translate(-22, 462) rotate(-90)">
+              <rect x="-126" y="-13" width="252" height="26" rx="13" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="1.4"/>
+              <text x="0" y="4" class="box-sub" fill="var(--resid-text)" style="font-weight:700">WEIGHT TYING (shared matrix)</text>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <!-- CENTER COLUMN: PANEL 2 + PANEL 4 -->
+      <div class="center-col">
+
+        <!-- PANEL 2: TRANSFORMER BLOCK -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2><span class="step-badge">2</span> Inside One Transformer Block</h2>
+            <span class="panel-tag">Pre-Layer Normalization · shape unchanged</span>
+          </div>
+          <div class="svg-wrap">
+            <svg viewBox="0 0 510 454" xmlns="http://www.w3.org/2000/svg">
+              <!-- Input -->
+              <rect x="167" y="8" width="246" height="26" rx="13" fill="var(--shape-bg)"/>
+              <text x="290" y="25" class="shape-text">in: (batch, seq_len, embed_dim)</text>
+
+              <line x1="290" y1="34" x2="290" y2="56" stroke="var(--wire)" stroke-width="1.8"/>
+              <circle cx="290" cy="56" r="3.5" fill="var(--resid-stroke)"/>
+
+              <!-- Residual Skip 1 -->
+              <path d="M 290 56 L 86 56 L 86 212 L 271 212" fill="none" stroke="var(--resid-stroke)" stroke-width="2" marker-end="url(#arrow-resid)"/>
+              <text x="74" y="132" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke);font-weight:700">Residual</text>
+              <text x="74" y="147" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke)">Skip</text>
+
+              <!-- Sub-block 1 -->
+              <line x1="290" y1="56" x2="290" y2="74" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+              <rect x="135" y="76" width="310" height="40" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+              <text x="290" y="101" class="box-title" fill="var(--norm-text)">Layer Normalization 1</text>
+
+              <line x1="290" y1="116" x2="290" y2="132" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+              <rect x="115" y="134" width="350" height="50" rx="9" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.8"/>
+              <text x="290" y="156" class="box-title" fill="var(--attn-text)">Causal Multi-Head Self-Attention</text>
+              <text x="290" y="173" class="box-sub" fill="var(--attn-text)">zoom in → Panel 3</text>
+
+              <line x1="290" y1="184" x2="290" y2="195" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <text x="304" y="198" class="wire-label">+ Residual Dropout (10%)</text>
+
+              <!-- Add 1 -->
+              <circle cx="290" cy="212" r="15" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="2"/>
+              <text x="290" y="218" class="box-title" fill="var(--resid-text)" style="font-size:17px">+</text>
+
+              <!-- Split 2 -->
+              <line x1="290" y1="227" x2="290" y2="248" stroke="var(--wire)" stroke-width="1.8"/>
+              <circle cx="290" cy="248" r="3.5" fill="var(--resid-stroke)"/>
+
+              <!-- Residual Skip 2 -->
+              <path d="M 290 248 L 86 248 L 86 400 L 271 400" fill="none" stroke="var(--resid-stroke)" stroke-width="2" marker-end="url(#arrow-resid)"/>
+              <text x="74" y="322" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke);font-weight:700">Residual</text>
+              <text x="74" y="337" class="wire-label" text-anchor="end" style="fill:var(--resid-stroke)">Skip</text>
+
+              <!-- Sub-block 2 -->
+              <line x1="290" y1="248" x2="290" y2="266" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+              <rect x="135" y="268" width="310" height="40" rx="9" fill="var(--norm-fill)" stroke="var(--norm-stroke)" stroke-width="1.7"/>
+              <text x="290" y="293" class="box-title" fill="var(--norm-text)">Layer Normalization 2</text>
+
+              <line x1="290" y1="308" x2="290" y2="324" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+              <rect x="115" y="326" width="350" height="50" rx="9" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.8"/>
+              <text x="290" y="348" class="box-title" fill="var(--ffn-text)">Feed-Forward Network (4× Expand)</text>
+              <text x="290" y="365" class="box-sub" fill="var(--ffn-text)">zoom in → Panel 4</text>
+
+              <line x1="290" y1="376" x2="290" y2="383" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <text x="304" y="388" class="wire-label">+ Residual Dropout (10%)</text>
+
+              <!-- Add 2 -->
+              <circle cx="290" cy="400" r="15" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="2"/>
+              <text x="290" y="406" class="box-title" fill="var(--resid-text)" style="font-size:17px">+</text>
+
+              <!-- Output pill -->
+              <line x1="290" y1="415" x2="290" y2="424" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+              <rect x="162" y="426" width="256" height="24" rx="12" fill="var(--shape-bg)"/>
+              <text x="290" y="442" class="shape-text">out: (batch, seq_len, embed_dim)</text>
+            </svg>
+          </div>
+        </section>
+
+        <!-- PANEL 4: FEED-FORWARD NETWORK & LAYER NORMALIZATION -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2><span class="step-badge">4</span> Feed-Forward Network &amp; Layer Normalization</h2>
+            <span class="panel-tag">applied to each token independently</span>
+          </div>
+          <div class="svg-wrap">
+            <svg viewBox="0 0 510 264" xmlns="http://www.w3.org/2000/svg">
+              <!-- Input -->
+              <rect x="132" y="4" width="246" height="26" rx="13" fill="var(--shape-bg)"/>
+              <text x="255" y="21" class="shape-text">in: (batch, seq_len, embed_dim)</text>
+              <line x1="255" y1="30" x2="255" y2="48" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+              <!-- Expand Linear -->
+              <rect x="24" y="50" width="462" height="50" rx="9" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.7"/>
+              <text x="255" y="72" class="box-title" fill="var(--ffn-text)">Expand Linear Layer</text>
+              <text x="255" y="90" class="box-sub" fill="var(--ffn-text)">Linear(embed_dim → 4 × embed_dim, bias=True)</text>
+
+              <line x1="255" y1="100" x2="255" y2="118" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+              <!-- GELU -->
+              <rect x="24" y="120" width="462" height="54" rx="9" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.7"/>
+              <text x="255" y="142" class="box-title" fill="var(--ffn-text)">GELU Activation (Gaussian Error Linear Unit)</text>
+              <text x="255" y="162" class="box-sub" fill="var(--ffn-text)">0.5 · x · (1 + tanh(√(2/π) · (x + 0.044715 · x³)))</text>
+
+              <line x1="255" y1="174" x2="255" y2="192" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+              <!-- Output Projection -->
+              <rect x="24" y="194" width="462" height="56" rx="9" fill="var(--ffn-fill)" stroke="var(--ffn-stroke)" stroke-width="1.7"/>
+              <text x="255" y="217" class="box-title" fill="var(--ffn-text)">Output Linear Projection ★</text>
+              <text x="255" y="237" class="box-sub" fill="var(--resid-text)">Linear(4 × embed_dim → embed_dim, bias=True) · residual init</text>
+            </svg>
+          </div>
+          <div class="math-box">
+            <strong>Layer Normalization (along last dimension, epsilon = 1e-5):</strong>
+            mean = x.mean(dim=-1, keepdim=True)<br/>
+            variance = x.var(dim=-1, unbiased=False, keepdim=True)<br/>
+            output = scale · (x − mean) / √(variance + 1e-5) + shift
+          </div>
+        </section>
+      </div>
+
+      <!-- PANEL 3: CAUSAL MULTI-HEAD SELF-ATTENTION -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2><span class="step-badge">3</span> Inside Causal Multi-Head Self-Attention</h2>
+          <span class="panel-tag">head_dim = embed_dim / num_heads</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 604 850" xmlns="http://www.w3.org/2000/svg">
+            <!-- Input (center x = 302) -->
+            <rect x="179" y="10" width="246" height="26" rx="13" fill="var(--shape-bg)"/>
+            <text x="302" y="27" class="shape-text">in: (batch, seq_len, embed_dim)</text>
+
+            <line x1="302" y1="36" x2="302" y2="60" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- QKV Projection -->
+            <rect x="28" y="62" width="548" height="58" rx="10" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.8"/>
+            <text x="302" y="86" class="box-title" fill="var(--attn-text)">Query, Key, Value Linear Projection</text>
+            <text x="302" y="106" class="box-sub" fill="var(--attn-text)">Linear(embed_dim → 3 × embed_dim, bias=True)  [or 3 separate Linears]</text>
+
+            <!-- Split into Query, Key, Value -->
+            <line x1="112" y1="120" x2="112" y2="148" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <line x1="276" y1="120" x2="276" y2="148" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <line x1="496" y1="120" x2="496" y2="148" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <rect x="38" y="150" width="148" height="52" rx="9" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.6"/>
+            <text x="112" y="173" class="box-title" fill="var(--attn-text)">Query</text>
+            <text x="112" y="191" class="box-sub" fill="var(--attn-text)">what to look for</text>
+
+            <rect x="202" y="150" width="148" height="52" rx="9" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.6"/>
+            <text x="276" y="173" class="box-title" fill="var(--attn-text)">Key</text>
+            <text x="276" y="191" class="box-sub" fill="var(--attn-text)">what to match</text>
+
+            <rect x="422" y="150" width="148" height="52" rx="9" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.6"/>
+            <text x="496" y="173" class="box-title" fill="var(--attn-text)">Value</text>
+            <text x="496" y="191" class="box-sub" fill="var(--attn-text)">info to pass along</text>
+
+            <!-- Split into Heads -->
+            <line x1="112" y1="202" x2="112" y2="228" stroke="var(--wire)" stroke-width="1.6" marker-end="url(#arrow)"/>
+            <line x1="276" y1="202" x2="276" y2="228" stroke="var(--wire)" stroke-width="1.6" marker-end="url(#arrow)"/>
+            <line x1="496" y1="202" x2="496" y2="228" stroke="var(--wire)" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+            <rect x="28" y="230" width="548" height="54" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.6"/>
+            <text x="302" y="253" class="box-title" fill="var(--text)">Split into Multiple Attention Heads</text>
+            <text x="302" y="272" class="box-sub" fill="var(--muted)">reshape &amp; transpose → (batch, num_heads, seq_len, head_dim)</text>
+
+            <!-- Query & Key into Scores; Value travels down right -->
+            <line x1="112" y1="284" x2="112" y2="318" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <line x1="276" y1="284" x2="276" y2="318" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <path d="M 496 284 L 496 608 L 406 608" fill="none" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- Value side shape pill -->
+            <rect x="416" y="424" width="164" height="56" rx="11" fill="var(--shape-bg)"/>
+            <text x="498" y="442" class="shape-text">Value:</text>
+            <text x="498" y="457" class="shape-text">(batch, num_heads,</text>
+            <text x="498" y="471" class="shape-text">seq_len, head_dim)</text>
+
+            <!-- Scaled Dot-Product Scores -->
+            <rect x="28" y="320" width="374" height="54" rx="10" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.8"/>
+            <text x="215" y="343" class="box-title" fill="var(--attn-text)">Scaled Dot-Product Scores</text>
+            <text x="215" y="362" class="box-sub" fill="var(--attn-text)">(Query · Keyᵀ) / √head_dim</text>
+
+            <!-- Scores Shape Badge -->
+            <line x1="215" y1="374" x2="215" y2="416" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <rect x="73" y="383" width="284" height="24" rx="12" fill="var(--shape-bg)"/>
+            <text x="215" y="399" class="shape-text">(batch, num_heads, seq_len, seq_len)</text>
+
+            <!-- Causal Mask + Mini 4x4 Grid -->
+            <rect x="28" y="418" width="374" height="84" rx="10" fill="var(--resid-fill)" stroke="var(--resid-stroke)" stroke-width="1.8"/>
+            <text x="160" y="445" class="box-title" fill="var(--resid-text)">Causal Attention Mask</text>
+            <text x="160" y="465" class="box-sub" fill="var(--resid-text)">block future tokens → −∞</text>
+            <text x="160" y="483" class="box-sub" fill="var(--resid-text)">(upper triangle above diagonal)</text>
+
+            <g transform="translate(314, 428)">
+              <rect x="0" y="0" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="16" y="0" width="16" height="16" fill="var(--mask-block)" stroke="var(--border)"/>
+              <rect x="32" y="0" width="16" height="16" fill="var(--mask-block)" stroke="var(--border)"/>
+              <rect x="48" y="0" width="16" height="16" fill="var(--mask-block)" stroke="var(--border)"/>
+
+              <rect x="0" y="16" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="16" y="16" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="32" y="16" width="16" height="16" fill="var(--mask-block)" stroke="var(--border)"/>
+              <rect x="48" y="16" width="16" height="16" fill="var(--mask-block)" stroke="var(--border)"/>
+
+              <rect x="0" y="32" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="16" y="32" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="32" y="32" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="48" y="32" width="16" height="16" fill="var(--mask-block)" stroke="var(--border)"/>
+
+              <rect x="0" y="48" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="16" y="48" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="32" y="48" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+              <rect x="48" y="48" width="16" height="16" fill="var(--mask-allow)" stroke="var(--border)"/>
+
+              <text x="8" y="12" style="font-size:10px;fill:var(--mask-allow-text);text-anchor:middle">✓</text>
+              <text x="40" y="12" style="font-size:9px;fill:var(--mask-block-text);text-anchor:middle">−∞</text>
+              <text x="8" y="60" style="font-size:10px;fill:var(--mask-allow-text);text-anchor:middle">✓</text>
+              <text x="56" y="60" style="font-size:10px;fill:var(--mask-allow-text);text-anchor:middle">✓</text>
+            </g>
+
+            <line x1="215" y1="502" x2="215" y2="520" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- Softmax + Attention Dropout -->
+            <rect x="28" y="522" width="374" height="48" rx="10" fill="var(--drop-fill)" stroke="var(--drop-stroke)" stroke-width="1.6"/>
+            <text x="215" y="543" class="box-title" fill="var(--drop-text)">Softmax + Attention Dropout (10%)</text>
+            <text x="215" y="560" class="box-sub" fill="var(--drop-text)">attention weights sum to 1 along last dim</text>
+
+            <line x1="215" y1="570" x2="215" y2="582" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- Weighted Sum -->
+            <rect x="28" y="584" width="374" height="52" rx="10" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.8"/>
+            <text x="215" y="606" class="box-title" fill="var(--attn-text)">Weighted Sum of Values</text>
+            <text x="215" y="625" class="box-sub" fill="var(--attn-text)">context = attention_weights · Value</text>
+
+            <line x1="302" y1="636" x2="302" y2="660" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- Merge Heads -->
+            <rect x="28" y="662" width="548" height="54" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.6"/>
+            <text x="302" y="685" class="box-title" fill="var(--text)">Merge Attention Heads</text>
+            <text x="302" y="704" class="box-sub" fill="var(--muted)">transpose &amp; reshape → (batch, seq_len, embed_dim)</text>
+
+            <line x1="302" y1="716" x2="302" y2="738" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+            <!-- Output Linear Projection -->
+            <rect x="28" y="740" width="548" height="58" rx="10" fill="var(--attn-fill)" stroke="var(--attn-stroke)" stroke-width="1.8"/>
+            <text x="302" y="764" class="box-title" fill="var(--attn-text)">Output Linear Projection ★</text>
+            <text x="302" y="784" class="box-sub" fill="var(--resid-text)">Linear(embed_dim → embed_dim, bias=True) · residual init scaling</text>
+
+            <!-- Output Shape -->
+            <line x1="302" y1="798" x2="302" y2="816" stroke="var(--wire)" stroke-width="1.8" marker-end="url(#arrow)"/>
+            <rect x="174" y="818" width="256" height="26" rx="13" fill="var(--shape-bg)"/>
+            <text x="302" y="835" class="shape-text">out: (batch, seq_len, embed_dim)</text>
+          </svg>
+        </div>
+      </section>
+    </div>
+
+    <!-- COMPACT BOTTOM REFERENCE ROW -->
+    <div class="ref-grid">
+
+      <!-- OFFICIAL SIZES -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Official GPT-2 Model Sizes</h2>
+          <span class="panel-tag">vocab_size = 50,257 · context_length = 1,024</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Parameters</th>
+              <th>Layers</th>
+              <th>Embed Dim</th>
+              <th>Heads</th>
+              <th>Head Dim</th>
+              <th>Feed-Forward Dim</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight">
+              <td>meow-former 64M (Our Baseline)</td>
+              <td>64.1M</td>
+              <td>12</td>
+              <td>512</td>
+              <td>8</td>
+              <td>64</td>
+              <td>2,048</td>
+            </tr>
+            <tr>
+              <td>GPT-2 Small</td>
+              <td>124M</td>
+              <td>12</td>
+              <td>768</td>
+              <td>12</td>
+              <td>64</td>
+              <td>3,072</td>
+            </tr>
+            <tr>
+              <td>GPT-2 Medium</td>
+              <td>355M</td>
+              <td>24</td>
+              <td>1,024</td>
+              <td>16</td>
+              <td>64</td>
+              <td>4,096</td>
+            </tr>
+            <tr>
+              <td>GPT-2 Large</td>
+              <td>774M</td>
+              <td>36</td>
+              <td>1,280</td>
+              <td>20</td>
+              <td>64</td>
+              <td>5,120</td>
+            </tr>
+            <tr>
+              <td>GPT-2 XL</td>
+              <td>1.5B</td>
+              <td>48</td>
+              <td>1,600</td>
+              <td>25</td>
+              <td>64</td>
+              <td>6,400</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- COMPACT IMPLEMENTATION SPECS -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Original GPT-2 Implementation Specs</h2>
+          <span class="panel-tag">exact coding reference</span>
+        </div>
+        <table class="spec-table">
+          <tbody>
+            <tr>
+              <td>Linear Biases</td>
+              <td><code>bias = True</code> in all Attention &amp; Feed-Forward linears; <code>bias = False</code> in Language Modeling Head</td>
+            </tr>
+            <tr>
+              <td>Weight Tying</td>
+              <td>Language Modeling Head shares its weight matrix with Token Embedding</td>
+            </tr>
+            <tr>
+              <td>Default Weight Initialization</td>
+              <td>Normal <code>(mean = 0, std = 0.02)</code> for Linear &amp; Embedding weights; biases initialized to <code>0</code></td>
+            </tr>
+            <tr>
+              <td><span class="star">★ Residual Initialization Scaling</span></td>
+              <td>Attention &amp; Feed-Forward Output Projections use <code>std = 0.02 / √(2 × num_layers)</code></td>
+            </tr>
+            <tr>
+              <td>Dropout Locations</td>
+              <td>After Embedding sum, on Attention weights, and on Attention &amp; Feed-Forward outputs (<code>10%</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+  </div>
+</body>
+</html>
