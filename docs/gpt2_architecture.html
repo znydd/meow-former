@@ -4,101 +4,111 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Original GPT-2 Architecture Blueprint (Radford et al., 2019)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500;600;700&family=Google+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
   <style>
+    /* Anthropic Warm Editorial Paper (Default) */
     :root {
-      --bg: #f7f8fc;
-      --surface: #ffffff;
-      --surface-alt: #f2f4f9;
-      --border: #dde3ee;
-      --border-strong: #a7b4c9;
-      --text: #151c28;
-      --muted: #5a687e;
-      --wire: #516078;
+      --bg: #FAF9F5;
+      --surface: #FFFFFF;
+      --surface-alt: #F4F1E8;
+      --border: #E5E0D5;
+      --border-strong: #C9C2B4;
+      --text: #191918;
+      --muted: #6C6860;
+      --wire: #6F6A60;
+      --rule: #252421;
+      --highlight-bg: #FBF0EB;
 
-      --io-fill: #eef4fc;
-      --io-stroke: #4b79c9;
-      --io-text: #1d4385;
+      --io-fill: #F3F0E8;
+      --io-stroke: #756F64;
+      --io-text: #2F2D28;
 
-      --norm-fill: #fff7e8;
-      --norm-stroke: #d9831a;
-      --norm-text: #8a4c04;
+      --norm-fill: #FCF5E7;
+      --norm-stroke: #B57C2E;
+      --norm-text: #7A4E12;
 
-      --attn-fill: #eff1ff;
-      --attn-stroke: #4f46e5;
-      --attn-text: #2e269c;
+      --attn-fill: #EBF4EF;
+      --attn-stroke: #487A60;
+      --attn-text: #254F3A;
 
-      --ffn-fill: #eaf8f1;
-      --ffn-stroke: #16803d;
-      --ffn-text: #0f5428;
+      --ffn-fill: #F4EFFA;
+      --ffn-stroke: #765B9A;
+      --ffn-text: #4B356B;
 
-      --resid-fill: #fff1f4;
-      --resid-stroke: #e11d48;
-      --resid-text: #9f1239;
+      --resid-fill: #FAF0F0;
+      --resid-stroke: #B24C4C;
+      --resid-text: #7F2C2C;
 
-      --drop-fill: #f4f5f7;
-      --drop-stroke: #7a8699;
-      --drop-text: #374151;
+      --drop-fill: #F5F2EA;
+      --drop-stroke: #969084;
+      --drop-text: #4F4B43;
 
-      --shape-bg: #1e293b;
-      --shape-text: #e2e8f0;
+      --shape-bg: #262522;
+      --shape-text: #F6F3EB;
 
-      --mask-allow: #dbeafe;
-      --mask-block: #ffe4e6;
-      --mask-allow-text: #1e40af;
-      --mask-block-text: #be123c;
+      --mask-allow: #DCEEE4;
+      --mask-block: #F8E5E5;
+      --mask-allow-text: #23533B;
+      --mask-block-text: #9E3333;
     }
 
+    /* Anthropic Warm Obsidian Dark Mode */
     body.dark {
-      --bg: #0c111b;
-      --surface: #131b2b;
-      --surface-alt: #192338;
-      --border: #26334a;
-      --border-strong: #465a7d;
-      --text: #e9eff9;
-      --muted: #98a8c2;
-      --wire: #8ca0bf;
+      --bg: #141413;
+      --surface: #1A1917;
+      --surface-alt: #22211E;
+      --border: #2F2D29;
+      --border-strong: #4A463F;
+      --text: #F2EFE7;
+      --muted: #9A9488;
+      --wire: #958F83;
+      --rule: #D7D2C6;
+      --highlight-bg: #2B1D17;
 
-      --io-fill: #15243d;
-      --io-stroke: #60a5fa;
-      --io-text: #bfdbfe;
+      --io-fill: #242320;
+      --io-stroke: #928C80;
+      --io-text: #E5E1D8;
 
-      --norm-fill: #2c2112;
-      --norm-stroke: #f59e0b;
-      --norm-text: #fde68a;
+      --norm-fill: #2B2315;
+      --norm-stroke: #D8A24E;
+      --norm-text: #F1D0A1;
 
-      --attn-fill: #1b1d3d;
-      --attn-stroke: #818cf8;
-      --attn-text: #c7d2fe;
+      --attn-fill: #17271F;
+      --attn-stroke: #6FB08E;
+      --attn-text: #B2DFC7;
 
-      --ffn-fill: #102920;
-      --ffn-stroke: #34d399;
-      --ffn-text: #a7f3d0;
+      --ffn-fill: #231D2D;
+      --ffn-stroke: #A78CCB;
+      --ffn-text: #D9C9EE;
 
-      --resid-fill: #301420;
-      --resid-stroke: #fb7185;
-      --resid-text: #fecdd3;
+      --resid-fill: #2D1A1A;
+      --resid-stroke: #DC7878;
+      --resid-text: #F5BABA;
 
-      --drop-fill: #1e2738;
-      --drop-stroke: #94a3b8;
-      --drop-text: #cbd5e1;
+      --drop-fill: #22211E;
+      --drop-stroke: #8A8478;
+      --drop-text: #CFCAC0;
 
-      --shape-bg: #0f172a;
-      --shape-text: #7dd3fc;
+      --shape-bg: #2E2C27;
+      --shape-text: #EFECE3;
 
-      --mask-allow: #1e3a5f;
-      --mask-block: #4c1d2c;
-      --mask-allow-text: #93c5fd;
-      --mask-block-text: #fda4af;
+      --mask-allow: #1B3629;
+      --mask-block: #3B1E1E;
+      --mask-allow-text: #9AD7B6;
+      --mask-block-text: #F2A4A4;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.45;
-      padding: 22px;
+      padding: 20px 22px 32px;
+      -webkit-font-smoothing: antialiased;
       transition: background 0.2s, color 0.2s;
     }
 
@@ -107,14 +117,14 @@
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
     }
 
     /* Header */
     header {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 12px;
       padding: 16px 22px;
       display: flex;
       flex-wrap: wrap;
@@ -124,15 +134,17 @@
     }
 
     .title-block h1 {
-      font-size: 1.38rem;
-      font-weight: 700;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 1.62rem;
+      font-weight: 500;
       letter-spacing: -0.02em;
+      line-height: 1.15;
     }
 
     .title-block p {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--muted);
-      margin-top: 2px;
+      margin-top: 3px;
     }
 
     .controls {
@@ -145,7 +157,7 @@
     .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 7px;
       align-items: center;
     }
 
@@ -153,7 +165,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 999px;
@@ -178,7 +190,8 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 6px 12px;
-      font-size: 0.78rem;
+      font-family: inherit;
+      font-size: 0.76rem;
       font-weight: 600;
       cursor: pointer;
     }
@@ -188,20 +201,20 @@
     .blueprint-grid {
       display: grid;
       grid-template-columns: 1.1fr 0.98fr 1.18fr;
-      gap: 20px;
+      gap: 18px;
       align-items: stretch;
     }
 
     .center-col {
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
     }
 
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 12px;
       padding: 16px 18px;
       display: flex;
       flex-direction: column;
@@ -219,8 +232,9 @@
     }
 
     .panel-header h2 {
-      font-size: 0.96rem;
-      font-weight: 700;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 1.08rem;
+      font-weight: 600;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -230,18 +244,20 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 22px;
-      height: 22px;
+      width: 23px;
+      height: 23px;
       border-radius: 6px;
       background: var(--surface-alt);
       border: 1px solid var(--border-strong);
-      font-size: 0.75rem;
+      font-family: "Google Sans Code", monospace;
+      font-size: 0.74rem;
       font-weight: 700;
       color: var(--text);
+      flex-shrink: 0;
     }
 
     .panel-tag {
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-family: "Google Sans Code", ui-monospace, monospace;
       font-size: 0.72rem;
       color: var(--muted);
     }
@@ -261,26 +277,26 @@
     }
 
     .box-title {
-      font-family: Inter, -apple-system, sans-serif;
+      font-family: "Google Sans", -apple-system, sans-serif;
       font-size: 13.5px;
       font-weight: 700;
       text-anchor: middle;
     }
     .box-sub {
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-family: "Google Sans Code", ui-monospace, monospace;
       font-size: 10.5px;
       font-weight: 500;
       text-anchor: middle;
     }
     .shape-text {
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-family: "Google Sans Code", ui-monospace, monospace;
       font-size: 10.5px;
       font-weight: 600;
       fill: var(--shape-text);
       text-anchor: middle;
     }
     .wire-label {
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-family: "Google Sans Code", ui-monospace, monospace;
       font-size: 10.5px;
       fill: var(--muted);
     }
@@ -288,32 +304,39 @@
     .math-box {
       background: var(--surface-alt);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
-      font-size: 0.78rem;
-      line-height: 1.75;
+      border-left: 3px solid var(--norm-stroke);
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-family: "Google Sans Code", ui-monospace, monospace;
+      font-size: 0.76rem;
+      line-height: 1.72;
+      color: var(--text);
     }
     .math-box strong {
-      font-family: Inter, -apple-system, sans-serif;
+      font-family: "Google Sans", -apple-system, sans-serif;
       color: var(--text);
       display: block;
-      margin-bottom: 4px;
-      font-size: 0.82rem;
+      margin-bottom: 3px;
+      font-size: 0.8rem;
     }
 
     /* Compact Bottom Reference Row */
     .ref-grid {
       display: grid;
       grid-template-columns: 1.15fr 1fr;
-      gap: 20px;
+      gap: 18px;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.8rem;
-      font-family: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+      font-size: 0.78rem;
+      font-family: "Google Sans Code", ui-monospace, monospace;
+    }
+
+    thead tr {
+      border-top: 1.5px solid var(--rule);
+      border-bottom: 1px solid var(--border-strong);
     }
 
     th, td {
@@ -323,21 +346,25 @@
     }
 
     th {
-      font-family: Inter, -apple-system, sans-serif;
-      font-size: 0.72rem;
+      font-family: "Google Sans", -apple-system, sans-serif;
+      font-size: 0.7rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--muted);
       background: var(--surface-alt);
     }
 
+    tbody tr:last-child { border-bottom: 1.5px solid var(--rule); }
+    tbody tr:last-child td { border-bottom: none; }
+
     tr.highlight td {
-      background: var(--io-fill);
+      background: var(--highlight-bg);
+      color: var(--text);
       font-weight: 600;
     }
 
     .spec-table td:first-child {
-      font-family: Inter, -apple-system, sans-serif;
+      font-family: "Google Sans", -apple-system, sans-serif;
       font-weight: 600;
       color: var(--text);
       white-space: nowrap;
@@ -345,7 +372,14 @@
     }
     .spec-table td:last-child {
       color: var(--muted);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
+    }
+    .spec-table code {
+      color: var(--text);
+      background: var(--surface-alt);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.74rem;
     }
     .star { color: var(--resid-stroke); font-weight: 700; }
 
@@ -373,7 +407,7 @@
           <span class="pill ffn"><span class="pill-dot" style="background:var(--ffn-stroke)"></span>Feed-Forward Network</span>
           <span class="pill resid"><span class="pill-dot" style="background:var(--resid-stroke)"></span>Residual &amp; Weight Tying</span>
         </div>
-        <button class="theme-btn" onclick="document.body.classList.toggle('dark')">Toggle Dark / Light</button>
+        <button class="theme-btn" id="themeBtn" onclick="document.body.classList.toggle('dark'); this.textContent = document.body.classList.contains('dark') ? 'Paper Mode' : 'Dark Mode';">Dark Mode</button>
       </div>
     </header>
 
